@@ -32,7 +32,10 @@ export function breadcrumbCategory(
     BREADCRUMB_CATALOG,
     {
       name: categoryName,
-      href: `/category/${encodeURIComponent(categorySlug)}`,
+      href:
+        categorySlug === 'vspomnixzaziki'
+          ? '/vspomnixzaziki'
+          : `/category/${encodeURIComponent(categorySlug)}`,
     },
   ]
 }

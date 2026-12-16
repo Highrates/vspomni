@@ -31,7 +31,12 @@ function flattenCategories(items: NestCategory[]): NestCategory[] {
 }
 
 async function fetchAllPublishedProductsForSitemap(): Promise<
-  { slug: string; categorySlug: string | null; updatedAt: string | null }[]
+  {
+    slug: string
+    categorySlug: string | null
+    updatedAt: string | null
+    seoNoIndex: boolean
+  }[]
 > {
   // Nest-карточки не содержат категорию → строим slug→category через выдачу по категориям
   const categoryBySlug = new Map<string, string>()
@@ -52,6 +57,7 @@ async function fetchAllPublishedProductsForSitemap(): Promise<
     slug: c.slug,
     categorySlug: categoryBySlug.get(c.slug) ?? null,
     updatedAt: null,
+    seoNoIndex: Boolean(c.seoNoIndex),
   }))
 }
 
@@ -78,6 +84,7 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
   push('/news')
   push('/partners')
   push('/korporativnye-podarki')
+  push('/vspomnixzaziki')
 
   try {
     const categories = await getAllCategory(100)
@@ -93,7 +100,7 @@ export async function buildSitemapEntries(): Promise<MetadataRoute.Sitemap> {
     const products = await fetchAllPublishedProductsForSitemap()
     for (const p of products) {
       if (entries.length >= MAX_URLS) break
-      if (!isValidSlug(p.slug)) continue
+      if (!isValidSlug(p.slug) || p.seoNoIndex) continue
       push(productLocPath(p.slug, p.categorySlug), toLastMod(p.updatedAt))
     }
   } catch {

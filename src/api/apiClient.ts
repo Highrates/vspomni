@@ -86,7 +86,8 @@ function isFrontPublicPath(pathname: string): boolean {
     pathname.startsWith('/images/') ||
     pathname.startsWith('/logo/') ||
     pathname.startsWith('/fonts/') ||
-    pathname.startsWith('/favicon')
+    pathname.startsWith('/favicon') ||
+    pathname.startsWith('/vspomnixzaziki/')
   )
 }
 

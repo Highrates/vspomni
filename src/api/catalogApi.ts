@@ -46,6 +46,7 @@ export type NestProductCard = {
   cardAromaLabels?: string[]
   /** Лейбл на карточке (например NEW); null = без бейджа */
   badgeLabel?: string | null
+  seoNoIndex?: boolean
 }
 
 type NestVariantImage = {

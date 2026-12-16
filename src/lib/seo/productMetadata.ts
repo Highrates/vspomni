@@ -5,6 +5,7 @@ import {
   productMetaDescription,
 } from '@/lib/product/productPageContent'
 import { buildPageMetadata } from '@/lib/seo/buildPageMetadata'
+import { productPageCanonicalPath } from '@/lib/productPaths'
 
 export function buildProductMetadata(
   product: ProductDetailNode,
@@ -16,7 +17,8 @@ export function buildProductMetadata(
   return buildPageMetadata({
     title: seo.name,
     description,
-    canonicalPath,
+    canonicalPath: productPageCanonicalPath(product, canonicalPath),
     ogImage: seo.imageUrls[0] ?? null,
+    noIndex: Boolean(product.seoNoIndex),
   })
 }
