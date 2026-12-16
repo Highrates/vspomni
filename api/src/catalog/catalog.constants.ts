@@ -12,7 +12,10 @@ export const PUBLIC_PRODUCTS_MAX_LIMIT = 100;
  * Служебные корни (ETL fallback) — не показываем в пузырях / меню витрины.
  * Товары в категории остаются доступны по прямым URL и в выдаче.
  */
-export const PUBLIC_HIDDEN_CATEGORY_SLUGS = ['uncategorized'] as const;
+export const PUBLIC_HIDDEN_CATEGORY_SLUGS = [
+  'uncategorized',
+  'vspomnixzaziki',
+] as const;
 
 /**
  * Soft cap for sale/price/popular in-memory pool (card price + campaigns).

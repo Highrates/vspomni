@@ -39,6 +39,7 @@ type ProductCardSource = {
   choiceStarImageUrl?: string | null;
   cardAromaLabels?: string[];
   badgeLabel?: string | null;
+  seoNoIndex?: boolean;
   images: Array<{ url: string; mediaType?: string }>;
   variants: Array<{
     id: string;
@@ -65,6 +66,7 @@ const productCardSelect = {
   choiceStarImageUrl: true,
   cardAromaLabels: true,
   badgeLabel: true,
+  seoNoIndex: true,
   images: {
     take: 8,
     orderBy: { sortOrder: 'asc' as const },
@@ -148,6 +150,7 @@ function toProductCard(p: ProductCardSource) {
       : null,
     cardAromaLabels: p.cardAromaLabels ?? [],
     badgeLabel: p.badgeLabel?.trim() || null,
+    seoNoIndex: Boolean(p.seoNoIndex),
   };
 }
 

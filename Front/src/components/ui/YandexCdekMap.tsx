@@ -34,6 +34,7 @@ interface YandexCdekMapProps {
     longitude?: number
   } | null
   onSelect: (pvz: Pvz) => void
+  selectedPointId?: string | null
   loading?: boolean
 }
 
@@ -43,15 +44,19 @@ export default function YandexCdekMap({
   pvzList,
   selectedCity,
   onSelect,
+  selectedPointId = null,
   loading = false,
 }: YandexCdekMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<any>(null)
   const clustererRef = useRef<any>(null)
+  const onSelectRef = useRef(onSelect)
   const [scriptShouldLoad, setScriptShouldLoad] = useState(false)
   const [mapLoading, setMapLoading] = useState(true)
   const [mapReady, setMapReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  onSelectRef.current = onSelect
 
   // Подгружаем скрипт Яндекса только когда блок с картой попадает в зону видимости — не тормозим первую отрисовку
   useEffect(() => {
@@ -167,30 +172,27 @@ export default function YandexCdekMap({
     }
   }, [mapLoading, selectedCity])
 
-  // Обновление меток при изменении списка ПВЗ
+  // Обновление меток при изменении списка ПВЗ / выбранного пункта.
+  // onSelect держим в ref — иначе новый колбэк родителя пересобирает метки и setBounds
+  // отбрасывает камеру на весь город (баг «кликнул другой ПВЗ — выкинуло на карту»).
   useEffect(() => {
     if (!mapReady || !mapRef.current || !clustererRef.current) {
-      console.log('[YandexMap] Map not ready yet, skipping markers', { mapReady })
       return
     }
 
-    // Очищаем старые метки
     clustererRef.current.removeAll()
 
-    // Фильтруем ПВЗ с координатами
     const pvzWithCoords = pvzList.filter(
-      pvz => pvz.location?.latitude && pvz.location?.longitude
+      (pvz) => pvz.location?.latitude && pvz.location?.longitude,
     )
 
-    console.log(`[YandexMap] Total PVZ: ${pvzList.length}, with coords: ${pvzWithCoords.length}`)
-
     if (pvzWithCoords.length === 0) {
-      console.log('[YandexMap] No PVZ with coordinates found')
       return
     }
 
-    // Создаём метки
-    const placemarks = pvzWithCoords.map(pvz => {
+    const placemarks = pvzWithCoords.map((pvz) => {
+      const isSelected =
+        selectedPointId != null && pvz.code === selectedPointId
       const placemark = new window.ymaps.Placemark(
         [pvz.location!.latitude, pvz.location!.longitude],
         {
@@ -207,16 +209,15 @@ export default function YandexCdekMap({
           hintContent: pvz.name || 'ПВЗ СДЭК',
         },
         {
-          preset: 'islands#greenDotIcon',
-          iconColor: '#16a34a',
-        }
+          preset: isSelected
+            ? 'islands#darkGreenDotIcon'
+            : 'islands#greenDotIcon',
+          iconColor: isSelected ? '#14532d' : '#16a34a',
+        },
       )
 
       placemark.events.add('click', () => {
-        onSelect(pvz)
-        if (mapRef.current) {
-          mapRef.current.balloon.close()
-        }
+        onSelectRef.current(pvz)
       })
 
       return placemark
@@ -224,17 +225,31 @@ export default function YandexCdekMap({
 
     clustererRef.current.add(placemarks)
 
-    // Подстраиваем масштаб под все метки
-    if (placemarks.length > 0) {
-      mapRef.current.setBounds(clustererRef.current.getBounds(), {
-        checkZoomRange: true,
-        zoomMargin: 50,
-      }).catch(() => {
-        // Игнорируем ошибки масштабирования
-      })
+    if (selectedPointId) {
+      const selected = pvzWithCoords.find((p) => p.code === selectedPointId)
+      if (selected?.location) {
+        mapRef.current.setCenter(
+          [selected.location.latitude, selected.location.longitude],
+          15,
+          { duration: 300 },
+        )
+      }
+    } else if (pvzWithCoords.length === 1) {
+      mapRef.current.setCenter(
+        [pvzWithCoords[0].location!.latitude, pvzWithCoords[0].location!.longitude],
+        14,
+      )
+    } else if (pvzWithCoords.length > 1) {
+      mapRef.current
+        .setBounds(clustererRef.current.getBounds(), {
+          checkZoomRange: true,
+          zoomMargin: 50,
+        })
+        .catch(() => {
+          // Игнорируем ошибки масштабирования
+        })
     }
-    console.log(`[YandexMap] Added ${placemarks.length} markers to map`)
-  }, [pvzList, mapReady, onSelect])
+  }, [pvzList, mapReady, selectedPointId])
 
   if (error) {
     return (

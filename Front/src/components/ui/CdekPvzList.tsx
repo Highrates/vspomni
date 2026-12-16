@@ -22,6 +22,7 @@ interface CdekPvzListProps {
   onChoose: (info: CdekPvzInfo) => void
   defaultCity?: string
   initialMode?: 'list' | 'map'
+  selectedPointId?: string | null
 }
 
 interface City {
@@ -81,6 +82,7 @@ export default function CdekPvzList({
   onChoose,
   defaultCity = 'Москва',
   initialMode = 'list',
+  selectedPointId = null,
 }: CdekPvzListProps) {
   const [cities, setCities] = useState<City[]>(SEED_CITIES)
   const [citiesLoading, setCitiesLoading] = useState(true)
@@ -424,6 +426,7 @@ export default function CdekPvzList({
               pvzList={pvzList}
               selectedCity={selectedCity}
               onSelect={handleMapSelect}
+              selectedPointId={selectedPointId}
               loading={pvzLoading}
             />
           ) : (
@@ -473,12 +476,19 @@ export default function CdekPvzList({
                     <div className="text-xs text-black/40 mb-1">
                       Найдено пунктов: {filteredPvz.length}
                     </div>
-                    {filteredPvz.map((pvz) => (
+                    {filteredPvz.map((pvz) => {
+                      const selected =
+                        selectedPointId != null && pvz.code === selectedPointId
+                      return (
                       <button
                         key={pvz.code}
                         type="button"
                         onClick={() => handlePvzSelect(pvz)}
-                        className="text-left p-4 border border-black/10 rounded-xl hover:border-black/30 hover:bg-gray-50/50 transition group"
+                        className={`text-left p-4 border rounded-xl transition group ${
+                          selected
+                            ? 'border-green-600 bg-green-50'
+                            : 'border-black/10 hover:border-black/30 hover:bg-gray-50/50'
+                        }`}
                       >
                         <div className="font-semibold mb-1 group-hover:text-black/80">
                           {pvz.name || 'ПВЗ СДЭК'}
@@ -504,7 +514,8 @@ export default function CdekPvzList({
                           )}
                         </div>
                       </button>
-                    ))}
+                      )
+                    })}
                   </>
                 )}
               </div>

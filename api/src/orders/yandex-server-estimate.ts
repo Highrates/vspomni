@@ -131,49 +131,103 @@ export async function estimateYandexDeliveryCost(
       : `Россия, ${destAddress}`
     : '';
 
+  const wh = warehouseFromEnv();
   const sourceStation =
     process.env.YANDEX_PLATFORM_SOURCE_STATION_ID?.trim() || '';
+  // Как на Front BFF: если Platform integration id отклонён («Source station is invalid»),
+  // пробуем Cargo/PVZ point_id склада (часто он же принимается как platform_station_id).
+  const sourceCandidates = [
+    sourceStation,
+    wh.point_id,
+  ].filter((id, i, arr) => Boolean(id) && arr.indexOf(id) === i);
 
   // 1) Platform pricing-calculator (предпочтительно)
-  if (sourceStation) {
+  if (sourceCandidates.length > 0) {
     try {
-      const destination =
+      const destinationPrimary =
         input.usePvz && input.pvzId?.trim()
           ? { platform_station_id: input.pvzId.trim() }
           : {
               address: fullDest.replace(/^Россия,\s*/i, '').trim() || fullDest,
             };
-      const body = {
-        source: { platform_station_id: sourceStation },
-        destination,
-        tariff: input.usePvz ? 'self_pickup' : 'time_interval',
-        total_weight: pkg.weightG,
-        places: [
-          {
-            physical_dims: {
-              dx: pkg.lengthCm,
-              dy: pkg.heightCm,
-              dz: pkg.widthCm,
-              weight_gross: pkg.weightG,
+      let destination: { platform_station_id: string } | { address: string } =
+        destinationPrimary;
+
+      let priced: number | null = null;
+      for (const sourceId of sourceCandidates) {
+        const body = {
+          source: { platform_station_id: sourceId },
+          destination,
+          tariff: input.usePvz ? 'self_pickup' : 'time_interval',
+          total_weight: pkg.weightG,
+          places: [
+            {
+              physical_dims: {
+                dx: pkg.lengthCm,
+                dy: pkg.heightCm,
+                dz: pkg.widthCm,
+                weight_gross: pkg.weightG,
+              },
             },
-          },
-        ],
-      };
-      const res = await yandexFetch(PLATFORM_API, PLATFORM_PRICING, token, body);
-      if (res.ok) {
-        const total = parsePricingTotalRub(
-          typeof res.json.pricing_total === 'string'
-            ? res.json.pricing_total
-            : undefined,
+          ],
+        };
+        const res = await yandexFetch(
+          PLATFORM_API,
+          PLATFORM_PRICING,
+          token,
+          body,
         );
-        if (Number.isFinite(total) && total >= 0) {
-          return Math.round(total);
+        if (res.ok) {
+          const total = parsePricingTotalRub(
+            typeof res.json.pricing_total === 'string'
+              ? res.json.pricing_total
+              : undefined,
+          );
+          if (Number.isFinite(total) && total >= 0) {
+            priced = Math.round(total);
+            break;
+          }
         }
-      } else {
+
+        const msg = JSON.stringify(res.json);
+        const sourceInvalid = /source station is invalid/i.test(msg);
+        const destInvalid =
+          /no_station|station id for point|cant get station/i.test(msg);
         logger.warn(
-          `Yandex platform pricing ${res.status}: ${JSON.stringify(res.json).slice(0, 200)}`,
+          `Yandex platform pricing ${res.status}: ${msg.slice(0, 200)}`,
         );
+        if (
+          destInvalid &&
+          'platform_station_id' in destination &&
+          fullDest
+        ) {
+          destination = {
+            address: fullDest.replace(/^Россия,\s*/i, '').trim() || fullDest,
+          };
+          const retry = await yandexFetch(
+            PLATFORM_API,
+            PLATFORM_PRICING,
+            token,
+            { ...body, destination },
+          );
+          if (retry.ok) {
+            const total = parsePricingTotalRub(
+              typeof retry.json.pricing_total === 'string'
+                ? retry.json.pricing_total
+                : undefined,
+            );
+            if (Number.isFinite(total) && total >= 0) {
+              priced = Math.round(total);
+              break;
+            }
+          }
+        }
+        if (!sourceInvalid) {
+          // другая ошибка — не крутим остальные source id бессмысленно
+          break;
+        }
       }
+      if (priced != null) return priced;
     } catch (e) {
       logger.warn(
         `Yandex platform pricing failed: ${e instanceof Error ? e.message : String(e)}`,
@@ -183,7 +237,6 @@ export async function estimateYandexDeliveryCost(
 
   // 2) Cargo offers/calculate
   try {
-    const wh = warehouseFromEnv();
     const lon = input.lon;
     const lat = input.lat;
     if (

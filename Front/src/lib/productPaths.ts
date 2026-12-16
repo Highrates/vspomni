@@ -17,6 +17,23 @@ export function categoryProductPath(
   return `/category/${encodeURIComponent(categorySlug)}/${encodeURIComponent(productSlug)}`
 }
 
+/** Canonical из админки: только внутренний путь, иначе запасной URL страницы. */
+export function productPageCanonicalPath(
+  product: { canonicalPath?: string | null },
+  fallback: string,
+): string {
+  const raw = product.canonicalPath?.trim() ?? ''
+  if (
+    raw.startsWith('/') &&
+    !raw.startsWith('//') &&
+    !raw.includes('\\') &&
+    !raw.includes('\n')
+  ) {
+    return raw
+  }
+  return fallback
+}
+
 /** ЧПУ карточки товара: /category/{category-slug}/{product-slug} или /product/{slug} */
 export function productDetailPath(product: {
   slug: string

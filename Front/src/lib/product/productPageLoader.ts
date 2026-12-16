@@ -5,7 +5,11 @@ import {
 } from '@/graphql/queries/product.service'
 import type { ProductDetailNode } from '@/graphql/types/product.types'
 import { categorySlugRedirectPath } from '@/lib/seo/categorySlugRedirects'
-import { categoryProductPath, isValidSlug } from '@/lib/productPaths'
+import {
+  categoryProductPath,
+  isValidSlug,
+  productPageCanonicalPath,
+} from '@/lib/productPaths'
 
 export type LoadedProductPage = {
   product: ProductDetailNode
@@ -45,7 +49,7 @@ export async function loadProductPageBySlug(
     return {
       product,
       categorySlug: expectedCategorySlug,
-      canonicalPath,
+      canonicalPath: productPageCanonicalPath(product, canonicalPath),
     }
   }
 
@@ -62,5 +66,9 @@ export async function loadProductPageBySlug(
 
   if (!canonicalPath) return null
 
-  return { product, categorySlug, canonicalPath }
+  return {
+    product,
+    categorySlug,
+    canonicalPath: productPageCanonicalPath(product, canonicalPath),
+  }
 }

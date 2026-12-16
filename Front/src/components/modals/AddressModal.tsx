@@ -867,7 +867,10 @@ export default function AddressModal({
 
             <div className="border border-black/10 rounded-xl p-2 sm:p-3 bg-white max-h-[min(48vh,480px)] sm:max-h-[520px] overflow-y-auto overscroll-contain min-h-[140px]">
               {deliveryService === 'cdek' && cdekDropoff === 'pvz' && (
-                <CdekPvzList onChoose={handleCdekPvzChoose} />
+                <CdekPvzList
+                  onChoose={handleCdekPvzChoose}
+                  selectedPointId={cdekPvzId}
+                />
               )}
               {deliveryService === 'cdek' && cdekDropoff === 'courier' && (
                 <DeliveryCourierMap

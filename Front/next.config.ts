@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
     // `/api/v1/*` — App Router BFF (httpOnly buyer cookie → Bearer), не rewrite.
     return [
       { source: '/uploads/:path*', destination: `${NEST_ORIGIN}/uploads/:path*` },
+      { source: '/vspomnixzaziki', destination: '/vspomnixzaziki/index.html' },
+      { source: '/vspomnixzaziki/', destination: '/vspomnixzaziki/index.html' },
     ]
   },
   async redirects() {
@@ -36,6 +38,11 @@ const nextConfig: NextConfig = {
       {
         source: '/article/korporativnye-podarki-2',
         destination: '/korporativnye-podarki',
+        permanent: true,
+      },
+      {
+        source: '/category/vspomnixzaziki',
+        destination: '/vspomnixzaziki',
         permanent: true,
       },
     ]
