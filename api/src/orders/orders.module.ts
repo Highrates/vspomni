@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { CatalogModule } from '../catalog/catalog.module';
 import { PromoModule } from '../promo/promo.module';
 import { GiftCertificatesModule } from '../gift-certificates/gift-certificates.module';
+import { CashbackModule } from '../cashback/cashback.module';
 import { PrismaModule } from '../prisma/prisma.module';
 import { SettingsModule } from '../settings/settings.module';
 import { CarrierShipmentService } from './carrier-shipment.service';
@@ -27,6 +28,7 @@ import { OzonModule } from '../ozon/ozon.module';
     UserGroupsModule,
     PromoModule,
     GiftCertificatesModule,
+    CashbackModule,
     SettingsModule,
     MailModule,
     OrderChatModule,

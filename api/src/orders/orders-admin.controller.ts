@@ -121,6 +121,14 @@ export class OrdersAdminController {
     return this.orders.deliver(id, actorUserId);
   }
 
+  @Post(':id/accrue-cashback')
+  accrueCashback(
+    @Param('id') id: string,
+    @CurrentUser('sub') actorUserId: string,
+  ) {
+    return this.orders.retryCashbackAccrual(id, actorUserId);
+  }
+
   @Post(':id/cancel')
   cancel(@Param('id') id: string, @CurrentUser('sub') actorUserId: string) {
     return this.orders.cancel(id, actorUserId);

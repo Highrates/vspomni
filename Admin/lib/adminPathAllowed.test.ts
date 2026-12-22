@@ -60,6 +60,13 @@ describe('adminPathAllowed', () => {
     };
     expect(adminPathAllowed('/admin/settings', moderatorSettings)).toBe(false);
     expect(adminPathAllowed('/admin/settings/seo', moderatorSettings)).toBe(true);
+    expect(adminPathAllowed('/admin/settings/cashback', moderatorSettings)).toBe(true);
+    expect(adminPathAllowed('/admin/settings/cashback/rules', moderatorSettings)).toBe(
+      true,
+    );
+    expect(adminPathAllowed('/admin/pages/legal/cashback', moderatorSettings)).toBe(
+      false,
+    );
     expect(adminPathAllowed('/admin/settings', superAdmin)).toBe(true);
   });
 

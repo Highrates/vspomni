@@ -6,6 +6,11 @@ import BackButton from '@/components/ui/BackButton'
 import { getSingleArticle, ArticleNode } from '@/graphql/queries/articles.service'
 import { formatArticleDate } from '@/lib/articles'
 import { renderEditorJsContent } from '@/components/content/renderEditorJsContent'
+import { CashbackRulesLiveSettings } from '@/components/cashback/CashbackRulesLiveSettings'
+import {
+  fetchCashbackSettings,
+  type CashbackPublicSettings,
+} from '@/api/cashbackApi'
 
 function ArticleBodyImage({ src, alt }: { src: string; alt: string }) {
   return (
@@ -25,14 +30,37 @@ type Props = {
   slug: string
   /** Статья с сервера (SSR) — сразу в HTML для SEO */
   initialArticle?: ArticleNode | null
+  cashbackSettings?: CashbackPublicSettings | null
 }
 
 export default function ArticlePageClient({
   slug,
   initialArticle = null,
+  cashbackSettings = null,
 }: Props) {
   const [article, setArticle] = useState<ArticleNode | null>(initialArticle)
   const [loading, setLoading] = useState(!initialArticle)
+  const [liveCashbackSettings, setLiveCashbackSettings] =
+    useState<CashbackPublicSettings | null>(cashbackSettings)
+
+  useEffect(() => {
+    setLiveCashbackSettings(cashbackSettings)
+  }, [cashbackSettings])
+
+  useEffect(() => {
+    if (slug !== 'cashback') return
+    let cancelled = false
+    fetchCashbackSettings()
+      .then((row) => {
+        if (!cancelled) setLiveCashbackSettings(row)
+      })
+      .catch(() => {
+        /* keep SSR snapshot */
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [slug])
 
   useEffect(() => {
     if (initialArticle) {
@@ -98,6 +126,9 @@ export default function ArticlePageClient({
       </h1>
 
       <div className="flex flex-col space-y-10 sm:space-y-12">
+        {liveCashbackSettings ? (
+          <CashbackRulesLiveSettings settings={liveCashbackSettings} />
+        ) : null}
         {imageUrl ? (
           <ArticleBodyImage src={imageUrl} alt={article.title} />
         ) : null}

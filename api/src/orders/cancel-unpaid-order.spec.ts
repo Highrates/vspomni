@@ -8,6 +8,10 @@ vi.mock('../gift-certificates/gift-certificate-hold.util', () => ({
   releaseGiftCertificateForOrder: vi.fn(async () => undefined),
 }));
 
+vi.mock('../cashback/cashback-wallet.util', () => ({
+  releaseCashbackHoldForOrder: vi.fn(async () => false),
+}));
+
 import { releaseGiftCertificateForOrder } from '../gift-certificates/gift-certificate-hold.util';
 
 describe('cancelUnpaidOrderInTx', () => {

@@ -1,0 +1,41 @@
+.hintsDetails {
+  margin: 0;
+  border: 1px solid var(--account-hairline-color, #e2e6e8);
+  border-radius: 8px;
+  background: #fafafa;
+}
+
+.hintsSummary {
+  cursor: pointer;
+  list-style: none;
+  padding: 8px 12px;
+  font-size: 0.8125rem;
+  color: var(--color-gray, #6b6b6b);
+  user-select: none;
+}
+
+.hintsSummary::-webkit-details-marker {
+  display: none;
+}
+
+.hintsSummary::before {
+  content: '▸';
+  display: inline-block;
+  margin-right: 6px;
+  transition: transform 0.15s ease;
+}
+
+.hintsDetails[open] > .hintsSummary::before {
+  transform: rotate(90deg);
+}
+
+.hintsList {
+  margin: 0;
+  padding: 0 12px 10px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--color-gray, #9d9d9d);
+}

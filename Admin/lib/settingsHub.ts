@@ -15,6 +15,7 @@ export type SettingsHubLink = {
 /** Карточки hub `/admin/settings` — hub только суперадмин. */
 export const SETTINGS_HUB_LINKS: readonly SettingsHubLink[] = [
   { href: '/admin/settings/seo', label: 'SEO', section: 'settings' },
+  { href: '/admin/settings/cashback', label: 'Кэшбэк', section: 'settings' },
   {
     href: '/admin/settings/email-notifications',
     label: 'Email-уведомления',

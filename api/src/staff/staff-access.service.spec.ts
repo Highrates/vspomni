@@ -49,6 +49,7 @@ describe('StaffAccessService', () => {
     const sections = svc.effectiveSections(UserRole.ADMIN, []);
     expect(sections).toContain('dashboard');
     expect(sections).toContain('orders_finance');
+    expect(sections).toContain('cashback_finance');
     expect(sections).toContain('assistant');
     expect(sections.length).toBeGreaterThan(10);
   });
@@ -154,6 +155,60 @@ describe('StaffAccessService', () => {
     ).toBe(false);
   });
 
+  it('cashback_finance split: adjust vs user card', async () => {
+    prisma = makePrisma({
+      role: UserRole.MODERATOR,
+      isActive: true,
+      adminSections: ['users'],
+    });
+    svc = new StaffAccessService(prisma as never);
+
+    expect(
+      await svc.canAccessApiPath(
+        'm1',
+        UserRole.MODERATOR,
+        '/api/v1/cashback/admin/users/u1',
+        undefined,
+        'GET',
+      ),
+    ).toBe(true);
+    expect(
+      await svc.canAccessApiPath(
+        'm1',
+        UserRole.MODERATOR,
+        '/api/v1/cashback/admin/users/u1/adjust',
+        undefined,
+        'POST',
+      ),
+    ).toBe(false);
+
+    prisma = makePrisma({
+      role: UserRole.MODERATOR,
+      isActive: true,
+      adminSections: ['cashback_finance'],
+    });
+    svc = new StaffAccessService(prisma as never);
+
+    expect(
+      await svc.canAccessApiPath(
+        'm1',
+        UserRole.MODERATOR,
+        '/api/v1/cashback/admin/users/u1/adjust',
+        undefined,
+        'POST',
+      ),
+    ).toBe(true);
+    expect(
+      await svc.canAccessApiPath(
+        'm1',
+        UserRole.MODERATOR,
+        '/api/v1/cashback/admin/users/u1',
+        undefined,
+        'GET',
+      ),
+    ).toBe(false);
+  });
+
   it('certificates_finance split: issue/revoke vs denoms mutate', async () => {
     prisma = makePrisma({
       role: UserRole.MODERATOR,
@@ -231,6 +286,49 @@ describe('StaffAccessService', () => {
         '/api/v1/gift-certificates/admin/denominations',
         undefined,
         'GET',
+      ),
+    ).toBe(true);
+  });
+
+  it('CMS cashback доступен модератору с settings или blog', async () => {
+    prisma = makePrisma({
+      role: UserRole.MODERATOR,
+      isActive: true,
+      adminSections: ['settings'],
+    });
+    svc = new StaffAccessService(prisma as never);
+    expect(
+      await svc.canAccessApiPath(
+        'm1',
+        UserRole.MODERATOR,
+        '/api/v1/cms/admin/pages/cashback',
+        undefined,
+        'GET',
+      ),
+    ).toBe(true);
+    expect(
+      await svc.canAccessApiPath(
+        'm1',
+        UserRole.MODERATOR,
+        '/api/v1/cms/admin/pages/privacy',
+        undefined,
+        'GET',
+      ),
+    ).toBe(false);
+
+    prisma = makePrisma({
+      role: UserRole.MODERATOR,
+      isActive: true,
+      adminSections: ['blog'],
+    });
+    svc = new StaffAccessService(prisma as never);
+    expect(
+      await svc.canAccessApiPath(
+        'm1',
+        UserRole.MODERATOR,
+        '/api/v1/cms/admin/pages/cashback',
+        undefined,
+        'PUT',
       ),
     ).toBe(true);
   });

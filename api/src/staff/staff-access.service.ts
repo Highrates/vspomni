@@ -165,6 +165,9 @@ export class StaffAccessService implements OnModuleInit, OnModuleDestroy {
         sections.includes('blog')
       );
     }
+    if (target === 'blog_or_settings') {
+      return sections.includes('blog') || sections.includes('settings');
+    }
     return sections.includes(target as AdminSectionId);
   }
 

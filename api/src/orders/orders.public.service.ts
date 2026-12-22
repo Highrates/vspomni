@@ -18,6 +18,13 @@ import { GiftCertificatesPublicService } from '../gift-certificates/gift-certifi
 import {
   holdGiftCertificateForOrder,
 } from '../gift-certificates/gift-certificate-hold.util';
+import { computeCashbackMaxSpend } from '../cashback/cashback-math';
+import {
+  holdCashbackForOrder,
+  loadCashbackSettings,
+  sumLiveCashbackBalance,
+} from '../cashback/cashback-wallet.util';
+import { CashbackService } from '../cashback/cashback.service';
 import { SettingsPublicService } from '../settings/settings.service';
 import type { CreateOrderDto } from './dto/create-order.dto';
 import { cancelUnpaidOrderInTx } from './cancel-unpaid-order';
@@ -107,6 +114,7 @@ export class OrdersPublicService {
     private readonly lifecycle: OrderLifecycleService,
     private readonly orderChat: OrderChatService,
     @Optional() private readonly ozonAuth?: OzonAuthService,
+    @Optional() private readonly cashback?: CashbackService,
   ) {}
 
   /**
@@ -174,6 +182,7 @@ export class OrdersPublicService {
     subtotal: number;
     discountTotal: number;
     giftCertificateAmount: number;
+    cashbackSpent?: number;
     total: number;
     promoCode: string | null;
     giftCertificateCode: string | null;
@@ -190,6 +199,7 @@ export class OrdersPublicService {
       subtotal: order.subtotal,
       discountTotal: order.discountTotal,
       giftCertificateAmount: order.giftCertificateAmount,
+      cashbackSpent: order.cashbackSpent ?? 0,
       total: order.total,
       promoCode: order.promoCode,
       giftCertificateCode: order.giftCertificateCode,
@@ -445,10 +455,19 @@ export class OrdersPublicService {
 
     const promoRaw = dto.promoCode?.trim();
     const giftRaw = dto.giftCertificateCode?.trim();
+    const cashbackSpendRaw = Math.max(0, Math.floor(dto.cashbackSpend ?? 0));
     if (promoRaw && giftRaw) {
       throw new BadRequestException(
         'Нельзя применить промокод и сертификат одновременно',
       );
+    }
+    if (cashbackSpendRaw > 0 && (promoRaw || giftRaw)) {
+      throw new BadRequestException(
+        'Кэшбэк нельзя совмещать с промокодом или подарочным сертификатом',
+      );
+    }
+    if (cashbackSpendRaw > 0 && !userId) {
+      throw new BadRequestException('Войдите, чтобы списать баллы кэшбэка');
     }
 
     if (promoRaw) {
@@ -535,7 +554,33 @@ export class OrdersPublicService {
 
     const giftCertificateAmount = giftApply?.applyAmount ?? 0;
     const giftCertificateCode = giftApply?.code ?? null;
-    const total = Math.max(0, payableForGift - giftCertificateAmount);
+    const payableAfterGift = Math.max(0, payableForGift - giftCertificateAmount);
+
+    let cashbackSpend = 0;
+    let cashbackEarnPercent: number | null = null;
+    const cashbackSettings = await loadCashbackSettings(this.prisma);
+    // Снимок процента и для гостя: после claim начисление идёт по ставке оформления.
+    if (cashbackSettings.enabled) cashbackEarnPercent = cashbackSettings.earnPercent;
+    if (userId && cashbackSpendRaw > 0) {
+      if (!cashbackSettings.enabled) {
+        throw new BadRequestException('Программа кэшбэка выключена');
+      }
+      const liveBalance = await sumLiveCashbackBalance(this.prisma, userId);
+      const maxSpend = computeCashbackMaxSpend({
+        balance: liveBalance,
+        payable: payableAfterGift,
+        maxSpendPercent: cashbackSettings.maxSpendPercent,
+        minCardAmountRub: cashbackSettings.minCardAmountRub,
+      });
+      if (cashbackSpendRaw > maxSpend) {
+        throw new BadRequestException(
+          `Можно списать не больше ${maxSpend} баллов`,
+        );
+      }
+      cashbackSpend = cashbackSpendRaw;
+    }
+
+    const total = Math.max(0, payableAfterGift - cashbackSpend);
 
     // Подарок благодарности — только к physical-заказам (не к digital gift-denom).
     const gratitudeGift = giftOnly
@@ -623,6 +668,8 @@ export class OrdersPublicService {
               giftCertificateCode,
               giftCertificateId: giftApply?.certificateId ?? null,
               giftCertificateAmount,
+              cashbackSpent: cashbackSpend,
+              cashbackEarnPercent,
               subtotal,
               total,
               shippingCost,
@@ -745,6 +792,14 @@ export class OrdersPublicService {
           certificateId: giftApply.certificateId,
           orderId: created.id,
           applyAmount: giftApply.applyAmount,
+        });
+      }
+
+      if (cashbackSpend > 0 && userId) {
+        await holdCashbackForOrder(tx, {
+          userId,
+          orderId: created.id,
+          amount: cashbackSpend,
         });
       }
 
@@ -1498,6 +1553,9 @@ export class OrdersPublicService {
         await this.notifyGiftPurchasePaid(txResult.orderId, txResult.number);
       } else {
         await this.lifecycle.notifyOrderPaid(txResult.email, txResult.number);
+      }
+      if (txResult.cashbackAccrual && this.cashback) {
+        await this.cashback.notifyAccruals([txResult.cashbackAccrual]);
       }
       return 'paid';
     }

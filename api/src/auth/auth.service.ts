@@ -10,6 +10,8 @@ import { UserRole, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type { JwtPayload } from '../common/decorators/current-user.decorator';
 import { MailService } from '../mail/mail.service';
+import { Optional } from '@nestjs/common';
+import { CashbackService } from '../cashback/cashback.service';
 import { firstPasswordError, isPasswordValid } from './password-policy';
 import {
   MARKETING_CONSENT_VERSION,
@@ -34,6 +36,7 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
     private readonly mail: MailService,
+    @Optional() private readonly cashback?: CashbackService,
   ) {}
 
   async validateAdmin(emailOrPhone: string, password: string) {
@@ -116,7 +119,7 @@ export class AuthService {
 
   /**
    * Привязывает гостевые заказы (userId=null) к покупателю после login/register/reset.
-   * По guestId и/или email (заказы с тем же email без аккаунта).
+   * guestId — секрет браузера. По email — только если почта аккаунта подтверждена.
    */
   async claimGuestOrders(
     userId: string,
@@ -125,25 +128,43 @@ export class AuthService {
   ) {
     if (!userId) return { claimed: 0 };
     const guestId = guestIdRaw?.trim() || '';
-    const email = emailRaw?.trim().toLowerCase() || '';
-    if (!guestId && !email) return { claimed: 0 };
-
-    const or: Prisma.OrderWhereInput[] = [];
-    if (guestId) or.push({ guestId });
-    if (email) or.push({ email: { equals: email, mode: 'insensitive' } });
-
-    const result = await this.prisma.order.updateMany({
-      where: { userId: null, OR: or },
-      data: { userId },
+    const buyer = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { emailVerifiedAt: true },
     });
-    if (result.count > 0) {
-      this.logger.log(
-        `claimGuestOrders: user=${userId} claimed=${result.count}` +
-          (email ? ` email=${email}` : '') +
-          (guestId ? ` guestId=${guestId}` : ''),
-      );
+    const email =
+      buyer?.emailVerifiedAt != null ? emailRaw?.trim().toLowerCase() || '' : '';
+
+    let claimed = 0;
+    if (guestId || email) {
+      const or: Prisma.OrderWhereInput[] = [];
+      if (guestId) or.push({ guestId });
+      if (email) or.push({ email: { equals: email, mode: 'insensitive' } });
+
+      const result = await this.prisma.order.updateMany({
+        where: { userId: null, OR: or },
+        data: { userId },
+      });
+      claimed = result.count;
+      if (claimed > 0) {
+        this.logger.log(
+          `claimGuestOrders: user=${userId} claimed=${claimed}` +
+            (email ? ` email=${email}` : '') +
+            (guestId ? ` guestId=${guestId}` : ''),
+        );
+      }
     }
-    return { claimed: result.count };
+
+    // Догон: даже при claimed=0 начисляем все заказы пользователя без cashbackAccruedAt.
+    if (this.cashback && typeof this.cashback.accrueClaimedOrders === 'function') {
+      try {
+        await this.cashback.accrueClaimedOrders(userId);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        this.logger.error(`claimGuestOrders cashback: ${msg}`);
+      }
+    }
+    return { claimed };
   }
 
   async login(user: { id: string; email: string; role: string; tokenVersion?: number }) {
@@ -330,7 +351,11 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
     await this.prisma.user.update({
       where: { id: user.id },
-      data: { passwordHash, tokenVersion: { increment: 1 } },
+      data: {
+        passwordHash,
+        tokenVersion: { increment: 1 },
+        emailVerifiedAt: new Date(),
+      },
     });
     // Гостевые заказы с тем же email (без ожидания следующего login).
     await this.claimGuestOrders(user.id, null, payload.email);

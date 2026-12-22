@@ -11,6 +11,11 @@ vi.mock('../gift-certificates/gift-certificate-purchase.util', () => ({
   ensureGiftPurchaseIssue: vi.fn(async () => []),
 }));
 
+vi.mock('../cashback/cashback-wallet.util', () => ({
+  captureCashbackForOrder: vi.fn(async () => undefined),
+  accrueCashbackForOrder: vi.fn(async () => null),
+}));
+
 import { commitStockOnPaid } from './order-stock';
 
 describe('applyPaidInTx', () => {
@@ -83,6 +88,7 @@ describe('applyPaidInTx', () => {
       email: 'a@b.co',
       orderId: 'o1',
       isGiftPurchase: false,
+      cashbackAccrual: null,
     });
     expect(commitStockOnPaid).toHaveBeenCalled();
     expect(tx.order.update).toHaveBeenCalledWith(

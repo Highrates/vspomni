@@ -85,6 +85,7 @@ export type AdminOrderActions = {
   canShip: boolean;
   canSendTracking?: boolean;
   canDeliver: boolean;
+  canRetryCashbackAccrual?: boolean;
   canRefund: boolean;
   canEditAddress?: boolean;
   canEditItems?: boolean;
@@ -120,6 +121,18 @@ export type AdminOrderDetail = {
   discountTotal: number;
   giftCertificateAmount?: number;
   giftCertificateCode?: string | null;
+  cashbackSpent?: number;
+  cashbackEarned?: number;
+  cashbackEarnBase?: number;
+  cashbackEarnPercent?: number | null;
+  cashbackAccruedAt?: string | null;
+  cashbackExpectedEarn?: number | null;
+  cashbackExpectedEarnBase?: number | null;
+  cashbackRefund?: {
+    returnedSpend: number;
+    clawed: number;
+    shortfall: number;
+  } | null;
   giftPurchaseDenominationId?: string | null;
   giftPurchaseRecipientEmail?: string | null;
   issuedGiftCertificates?: Array<{

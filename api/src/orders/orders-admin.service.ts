@@ -2,9 +2,11 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  CashbackLedgerKind,
   GiftCertificateStatus,
   OrderStatus,
   PaymentStatus,
@@ -24,6 +26,34 @@ import { cancelUnpaidOrderInTx } from './cancel-unpaid-order';
 import { CarrierShipmentService } from './carrier-shipment.service';
 import { OrderLifecycleService } from './order-lifecycle.service';
 import { releaseGiftCertificateForOrder, holdGiftCertificateForOrder } from '../gift-certificates/gift-certificate-hold.util';
+import {
+  accrueCashbackForOrder,
+  reverseCashbackOnFullRefund,
+} from '../cashback/cashback-wallet.util';
+
+const CASHBACK_GIFT_PAID_STATUSES: OrderStatus[] = [
+  OrderStatus.PAID,
+  OrderStatus.PACKING,
+  OrderStatus.SHIPPED,
+  OrderStatus.DELIVERED,
+];
+
+function canRetryCashbackAccrual(order: {
+  status: OrderStatus;
+  cashbackAccruedAt: Date | null;
+  giftPurchaseDenominationId?: string | null;
+}): boolean {
+  if (order.cashbackAccruedAt != null) return false;
+  if (order.giftPurchaseDenominationId) {
+    return CASHBACK_GIFT_PAID_STATUSES.includes(order.status);
+  }
+  return order.status === OrderStatus.DELIVERED;
+}
+import {
+  computeCashbackEarnBase,
+  computeCashbackEarnPoints,
+} from '../cashback/cashback-math';
+import { CashbackService } from '../cashback/cashback.service';
 import {
   analyzeGiftPurchaseSpend,
   assertGiftPurchaseCodesUnusedForRefund,
@@ -106,6 +136,7 @@ export class OrdersAdminService {
     private readonly carrier: CarrierShipmentService,
     private readonly config: ConfigService,
     private readonly orderChat: OrderChatService,
+    @Optional() private readonly cashback?: CashbackService,
   ) {}
 
   private async enrichEvents(
@@ -273,6 +304,11 @@ export class OrdersAdminService {
         discountTotal: true,
         giftCertificateAmount: true,
         giftCertificateCode: true,
+        cashbackSpent: true,
+        cashbackEarned: true,
+        cashbackEarnBase: true,
+        cashbackEarnPercent: true,
+        cashbackAccruedAt: true,
         giftPurchaseDenominationId: true,
         giftPurchaseRecipientEmail: true,
         total: true,
@@ -419,6 +455,61 @@ export class OrdersAdminService {
       ? analyzeGiftPurchaseSpend(issuedGiftCertificates)
       : { unused: true, spentCerts: [], spentTotal: 0 };
     const giftPurchaseRefundBlocked = !giftPurchaseSpend.unused;
+    const cashbackLedger = await this.prisma.cashbackLedger.findMany({
+      where: {
+        orderId: id,
+        kind: {
+          in: [
+            CashbackLedgerKind.REFUND_SPEND,
+            CashbackLedgerKind.CLAWBACK,
+            CashbackLedgerKind.EXPIRE,
+          ],
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { kind: true, amount: true, note: true },
+    });
+    const refundSpendRow = cashbackLedger.find(
+      (row) => row.kind === CashbackLedgerKind.REFUND_SPEND,
+    );
+    const clawbackRow = cashbackLedger.find(
+      (row) => row.kind === CashbackLedgerKind.CLAWBACK,
+    );
+    const expireRestoreRow = cashbackLedger.find(
+      (row) =>
+        row.kind === CashbackLedgerKind.EXPIRE &&
+        Boolean(row.note?.includes('Сгорели при возврате')),
+    );
+    const cashbackRefund =
+      refundSpendRow || clawbackRow || expireRestoreRow
+        ? {
+            returnedSpend: refundSpendRow?.amount ?? 0,
+            clawed: Math.abs(clawbackRow?.amount ?? 0),
+            shortfall: (() => {
+              const match = clawbackRow?.note?.match(/недостача\s+(\d+)/i);
+              return match ? Number(match[1]) : 0;
+            })(),
+          }
+        : null;
+    const cashbackExpectedEarnBase =
+      order.cashbackEarnPercent != null &&
+      order.cashbackAccruedAt == null &&
+      order.status !== OrderStatus.CANCELLED &&
+      order.status !== OrderStatus.REFUNDED
+        ? computeCashbackEarnBase({
+            subtotal: order.subtotal,
+            discountTotal: order.discountTotal,
+            total: order.total,
+            refundedAmount: order.refundedAmount,
+          })
+        : null;
+    const cashbackExpectedEarn =
+      cashbackExpectedEarnBase != null && order.cashbackEarnPercent != null
+        ? computeCashbackEarnPoints(
+            cashbackExpectedEarnBase,
+            order.cashbackEarnPercent,
+          )
+        : null;
 
     return {
       id: order.id,
@@ -449,6 +540,14 @@ export class OrdersAdminService {
       discountTotal: order.discountTotal,
       giftCertificateAmount: order.giftCertificateAmount,
       giftCertificateCode: order.giftCertificateCode,
+      cashbackSpent: order.cashbackSpent,
+      cashbackEarned: order.cashbackEarned,
+      cashbackEarnBase: order.cashbackEarnBase,
+      cashbackEarnPercent: order.cashbackEarnPercent,
+      cashbackAccruedAt: order.cashbackAccruedAt,
+      cashbackExpectedEarn,
+      cashbackExpectedEarnBase,
+      cashbackRefund,
       giftPurchaseDenominationId: order.giftPurchaseDenominationId,
       giftPurchaseRecipientEmail: order.giftPurchaseRecipientEmail,
       issuedGiftCertificates,
@@ -533,6 +632,7 @@ export class OrdersAdminService {
         canShip: canShip(order.status),
         canSendTracking: canSendTracking(order.status),
         canDeliver: canDeliver(order.status),
+        canRetryCashbackAccrual: canRetryCashbackAccrual(order),
         canRefund:
           canRefund(order.status) &&
           remaining > 0 &&
@@ -627,6 +727,9 @@ export class OrdersAdminService {
       }
     } else {
       await this.lifecycle.notifyOrderPaid(result.email, result.number);
+    }
+    if (result.cashbackAccrual && this.cashback) {
+      await this.cashback.notifyAccruals([result.cashbackAccrual]);
     }
 
     return this.getById(id);
@@ -1189,12 +1292,96 @@ export class OrdersAdminService {
   }
 
   async deliver(id: string, actorUserId: string) {
-    await this.setStatus(id, OrderStatus.DELIVERED, actorUserId, 'Заказ доставлен');
-    const order = await this.prisma.order.findUniqueOrThrow({
-      where: { id },
-      select: { number: true, email: true },
+    const { accrual, email, number } = await this.prisma.$transaction(async (tx) => {
+      await lockOrderForUpdate(tx, id);
+      const order = await tx.order.findUnique({
+        where: { id },
+        select: { status: true, email: true, number: true },
+      });
+      if (!order) throw new NotFoundException('Заказ не найден');
+      if (!canDeliver(order.status)) {
+        throw new BadRequestException('Нельзя отметить доставленным');
+      }
+
+      await tx.order.update({
+        where: { id },
+        data: { status: OrderStatus.DELIVERED },
+      });
+      await this.lifecycle.addEvent(tx, {
+        orderId: id,
+        type: 'DELIVERED',
+        message: 'Заказ доставлен',
+        actorUserId,
+        meta: { from: order.status, to: OrderStatus.DELIVERED },
+      });
+
+      const accrual = await accrueCashbackForOrder(tx, id);
+      return { accrual, email: order.email, number: order.number };
     });
-    await this.lifecycle.notifyOrderDelivered(order.email, order.number);
+
+    scheduleAfterRlsCommitWithBypass(this.prisma, () =>
+      this.orderChat.applyRetentionForOrder(id, OrderStatus.DELIVERED),
+    );
+
+    await this.lifecycle.notifyOrderDelivered(email, number);
+    if (accrual && this.cashback) await this.cashback.notifyAccruals([accrual]);
+    return this.getById(id);
+  }
+
+  /** Догон начисления: физика после DELIVERED, покупка сертификата после оплаты. */
+  async retryCashbackAccrual(id: string, actorUserId: string) {
+    const accrual = await this.prisma.$transaction(async (tx) => {
+      await lockOrderForUpdate(tx, id);
+      const order = await tx.order.findUnique({
+        where: { id },
+        select: {
+          status: true,
+          cashbackAccruedAt: true,
+          userId: true,
+          giftPurchaseDenominationId: true,
+        },
+      });
+      if (!order) throw new NotFoundException('Заказ не найден');
+      if (order.cashbackAccruedAt) {
+        throw new BadRequestException('Кэшбэк по заказу уже начислен');
+      }
+      if (!canRetryCashbackAccrual(order)) {
+        throw new BadRequestException(
+          order.giftPurchaseDenominationId
+            ? 'Повторное начисление доступно для оплаченной покупки сертификата'
+            : 'Повторное начисление доступно только для доставленного заказа',
+        );
+      }
+      if (!order.userId) {
+        throw new BadRequestException(
+          'Заказ не привязан к покупателю, начисление невозможно',
+        );
+      }
+
+      const result = await accrueCashbackForOrder(tx, id);
+      const after = await tx.order.findUnique({
+        where: { id },
+        select: { cashbackAccruedAt: true, cashbackEarned: true },
+      });
+      if (!after?.cashbackAccruedAt) {
+        throw new BadRequestException('Начисление кэшбэка не выполнено');
+      }
+
+      const earned = after.cashbackEarned ?? 0;
+      await this.lifecycle.addEvent(tx, {
+        orderId: id,
+        type: 'CASHBACK_ACCRUAL',
+        message:
+          earned > 0
+            ? `Повторное начисление кэшбэка: ${earned} баллов`
+            : 'Повторное начисление кэшбэка: 0 баллов',
+        actorUserId,
+        meta: { cashbackEarned: earned },
+      });
+      return result;
+    });
+
+    if (accrual && this.cashback) await this.cashback.notifyAccruals([accrual]);
     return this.getById(id);
   }
 
@@ -1390,9 +1577,11 @@ export class OrdersAdminService {
           ),
         );
         const giftApplied = (order.giftCertificateAmount ?? 0) > 0;
+        const cashbackApplied =
+          (order.cashbackSpent ?? 0) > 0 || (order.cashbackEarned ?? 0) > 0;
         const isGiftPurchase = Boolean(order.giftPurchaseDenominationId);
         // Карта уже вся возвращена, но ещё можно открутить redeem или отозвать purchase-коды.
-        if (remainingCard <= 0 && !giftApplied && !isGiftPurchase) {
+        if (remainingCard <= 0 && !giftApplied && !isGiftPurchase && !cashbackApplied) {
           throw new BadRequestException('По заказу уже возвращена вся сумма');
         }
         if (remainingCard <= 0 && order.status === OrderStatus.REFUNDED) {
@@ -1421,12 +1610,14 @@ export class OrdersAdminService {
           // и issued codes остаются в подвешенном состоянии без proportional RELEASE).
           if (
             amount < remainingCard &&
-            (giftApplied || isGiftPurchase)
+            (giftApplied || isGiftPurchase || cashbackApplied)
           ) {
             throw new BadRequestException(
               giftApplied
                 ? 'Заказ с подарочным сертификатом: доступен только полный возврат. Частичный возврат картой не трогает резерв сертификата — оформите полный refund или скорректируйте баланс вручную в «Сертификаты».'
-                : 'Покупка сертификата: доступен только полный возврат (иначе выданные коды не отзовутся). Частичный возврат запрещён.',
+                : cashbackApplied
+                  ? 'Заказ с кэшбэком: доступен только полный возврат (баллы возвращаются и начисление списывается).'
+                  : 'Покупка сертификата: доступен только полный возврат (иначе выданные коды не отзовутся). Частичный возврат запрещён.',
             );
           }
         }
@@ -1495,7 +1686,7 @@ export class OrdersAdminService {
         // Полный возврат: вернули все успешные платежи (или gift-only / purchase revoke 0₽).
         const full =
           paidSucceeded <= 0
-            ? amount === 0 && (giftApplied || isGiftPurchase)
+            ? amount === 0 && (giftApplied || isGiftPurchase || cashbackApplied)
             : newRefunded >= paidSucceeded;
         const nextStatus = full ? OrderStatus.REFUNDED : order.status;
 
@@ -1525,6 +1716,12 @@ export class OrdersAdminService {
               actorUserId,
             },
           );
+        }
+        if (full) {
+          await reverseCashbackOnFullRefund(tx, id, {
+            actorUserId,
+            note: 'Полный возврат заказа',
+          });
         }
 
         await tx.order.update({
@@ -1720,6 +1917,7 @@ export class OrdersAdminService {
         discountTotal: order.discountTotal,
         giftCertificateAmount: order.giftCertificateAmount,
         shippingCost,
+        cashbackSpent: order.cashbackSpent,
       });
 
       await tx.order.update({
@@ -1884,6 +2082,7 @@ export class OrdersAdminService {
         discountTotal,
         giftCertificateAmount,
         shippingCost: order.shippingCost,
+        cashbackSpent: order.cashbackSpent,
       });
 
       await this.adjustStockForItemEdit(

@@ -90,11 +90,13 @@ async function seedDemoBuyer(db: Db) {
       role: UserRole.USER,
       isActive: true,
       displayName: 'Демо покупатель',
+      emailVerifiedAt: new Date(),
     },
     update: {
       role: UserRole.USER,
       isActive: true,
       displayName: 'Демо покупатель',
+      emailVerifiedAt: new Date(),
     },
   });
   console.log(`[seed] Demo buyer ready: ${email}`);

@@ -354,6 +354,7 @@ export class RegistrationService {
           where: { id: taken.id },
           data: {
             passwordHash,
+            emailVerifiedAt: now,
             ...(displayName ? { displayName } : {}),
             ...consentData,
           },
@@ -377,6 +378,7 @@ export class RegistrationService {
           passwordHash,
           role: UserRole.USER,
           displayName,
+          emailVerifiedAt: now,
           ...consentData,
         },
         select: {

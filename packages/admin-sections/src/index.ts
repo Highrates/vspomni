@@ -8,6 +8,8 @@ export const ADMIN_SECTION_IDS = [
   ADMIN_SECTION_DASHBOARD,
   'catalog',
   'users',
+  /** Ручная корректировка баллов кэшбэка — отдельно от карточки покупателя. */
+  'cashback_finance',
   'blog',
   'discounts',
   'certificates',
@@ -56,6 +58,7 @@ export const ADMIN_SECTION_LABELS_RU: Record<AdminSectionId, string> = {
   dashboard: 'Дашборд',
   catalog: 'Каталог',
   users: 'Пользователи',
+  cashback_finance: 'Кэшбэк: корректировка баланса',
   blog: 'Блог',
   discounts: 'Скидки и промо',
   certificates: 'Сертификаты: номиналы и список',
@@ -69,12 +72,14 @@ export const ADMIN_SECTION_LABELS_RU: Record<AdminSectionId, string> = {
  * - certificates_read — GET номиналов/списка сертификатов
  * - media_upload — общий `catalog/admin/upload-rich-media` (Hero/Stories/Распаковка/каталог/CMS);
  *   доступен при секции settings | catalog | blog
+ * - blog_or_settings — CMS-страница cashback и discard загрузок: блог или настройки
  */
 export type AdminApiAccessTarget =
   | AdminSectionId
   | 'staff'
   | 'certificates_read'
-  | 'media_upload';
+  | 'media_upload'
+  | 'blog_or_settings';
 
 export const ADMIN_BACKEND_BFF_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ['catalog', 'admin'],
@@ -87,6 +92,7 @@ export const ADMIN_BACKEND_BFF_PREFIXES: ReadonlyArray<readonly [string, string]
   ['blog', 'admin'],
   ['cms', 'admin'],
   ['gift-certificates', 'admin'],
+  ['cashback', 'admin'],
   ['settings', 'admin'],
   ['auth', 'admin'],
   ['delivery', 'ozon'],
@@ -127,9 +133,16 @@ export function resolveAdminSectionFromApiPath(
   }
   if (p.includes('/orders/admin')) return 'orders';
   if (p.includes('/blog/admin')) return 'blog';
+  if (/\/cms\/admin\/pages\/cashback\/?$/.test(p)) return 'blog_or_settings';
+  if (p.includes('/cms/admin/discard-uploads')) return 'blog_or_settings';
   if (p.includes('/cms/admin')) return 'blog';
   if (p.includes('/discounts/admin')) return 'discounts';
   if (p.includes('/promo/admin')) return 'discounts';
+  if (p.includes('/cashback/admin/settings')) return 'settings';
+  if (/\/cashback\/admin\/users\/[^/]+\/adjust\/?$/.test(p)) {
+    return 'cashback_finance';
+  }
+  if (p.includes('/cashback/admin')) return 'users';
   if (p.includes('/gift-certificates/admin')) {
     if (
       /\/gift-certificates\/admin\/issue\/?$/.test(p) ||
@@ -261,6 +274,14 @@ export function staffCanOrdersFinance(
   return sections.includes('orders_finance');
 }
 
+export function staffCanCashbackFinance(
+  sections: readonly string[],
+  isSuperAdmin: boolean,
+): boolean {
+  if (isSuperAdmin) return true;
+  return sections.includes('cashback_finance');
+}
+
 export function staffCanCertificatesFinance(
   sections: readonly string[],
   isSuperAdmin: boolean,
@@ -316,6 +337,18 @@ export function sectionsMissingOrdersHint(
 export const SECTIONS_NEEDING_CERTIFICATES_CATALOG: readonly ModeratorAssignableSectionId[] = [
   'certificates_finance',
 ];
+
+export const SECTIONS_NEEDING_USERS: readonly ModeratorAssignableSectionId[] = [
+  'cashback_finance',
+];
+
+export function sectionsMissingUsersHint(
+  sections: readonly string[],
+): ModeratorAssignableSectionId[] {
+  const set = new Set(sections);
+  if (set.has('users')) return [];
+  return SECTIONS_NEEDING_USERS.filter((id) => set.has(id));
+}
 
 export function sectionsMissingCertificatesCatalogHint(
   sections: readonly string[],

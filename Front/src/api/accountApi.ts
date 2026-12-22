@@ -43,6 +43,12 @@ export type NestOrderSummary = {
   shippingCost?: number;
   discountTotal?: number;
   giftCertificateAmount?: number;
+  giftPurchaseDenominationId?: string | null;
+  refundedAmount?: number;
+  cashbackSpent?: number;
+  cashbackEarned?: number;
+  cashbackEarnPercent?: number | null;
+  cashbackAccruedAt?: string | null;
   createdAt: string;
   items: NestOrderItem[];
   tracking: string | null;

@@ -9,6 +9,11 @@ import { lockOrderForUpdate, parseYooKassaAmountRub } from './order-lock';
 import { commitStockOnPaid } from './order-stock';
 import type { OrderLifecycleService } from './order-lifecycle.service';
 import { canMarkPaid } from './order-transitions';
+import {
+  accrueCashbackForOrder,
+  captureCashbackForOrder,
+  type CashbackAccrualResult,
+} from '../cashback/cashback-wallet.util';
 
 type LockedPromo = {
   id: string;
@@ -43,6 +48,7 @@ export type ApplyPaidResult =
       email: string;
       orderId: string;
       isGiftPurchase: boolean;
+      cashbackAccrual: CashbackAccrualResult | null;
     }
   | { kind: 'already' }
   | { kind: 'late'; order: MarkPaidLateOrder };
@@ -253,6 +259,8 @@ export async function applyPaidInTx(
     },
   });
 
+  await captureCashbackForOrder(tx, orderId);
+
   await ensurePromoRedemption(tx, order);
   await ensureGiftPurchaseIssue(tx, {
     id: order.id,
@@ -306,11 +314,16 @@ export async function applyPaidInTx(
     });
   }
 
+  const cashbackAccrual = order.giftPurchaseDenominationId
+    ? await accrueCashbackForOrder(tx, orderId)
+    : null;
+
   return {
     kind: 'paid',
     number: order.number,
     email: order.email,
     orderId: order.id,
     isGiftPurchase: Boolean(order.giftPurchaseDenominationId),
+    cashbackAccrual,
   };
 }

@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { isActiveOrderStatus, orderStatusBadgeClass } from '@/lib/order/status'
 import { OrderTrackingInfo } from '@/lib/order/tracking'
 import type { OrderListItem, OrdersPagination } from '@/lib/order/types'
+import { CashbackOrderHint } from '@/components/cashback/CashbackOrderHint'
 
 interface Props {
   orders: OrderListItem[]
@@ -146,6 +147,18 @@ export default function OrdersTabs({
                       </span>
                     ) : null}
                   </p>
+                  <CashbackOrderHint
+                    statusCode={order.statusCode}
+                    cashbackSpend={order.cashbackSpend}
+                    cashbackEarned={order.cashbackEarned}
+                    cashbackEarnPercent={order.cashbackEarnPercent}
+                    giftPurchase={order.giftPurchase}
+                    subtotal={order.subtotalAmount}
+                    discount={order.promoDiscountAmount}
+                    total={order.totalAmount}
+                    refundedAmount={order.refundedAmount}
+                    className="text-sm text-black/55 sm:text-right"
+                  />
                   <Link
                     href={`/profile/orders/${order.orderId}`}
                     className="text-sm font-medium underline underline-offset-2 hover:text-[#2688EB]"

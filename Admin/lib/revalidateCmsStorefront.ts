@@ -7,7 +7,9 @@ export async function revalidateCmsStorefront(slug?: string): Promise<boolean> {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(slug ? { slug } : {}),
     });
-    return res.ok;
+    if (!res.ok) return false;
+    const data = (await res.json()) as { storefront?: boolean };
+    return data.storefront !== false;
   } catch {
     return false;
   }

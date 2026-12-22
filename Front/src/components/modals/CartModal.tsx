@@ -119,14 +119,13 @@ export default function ModalCart({ visible, onClose }: ModalCartProps) {
               </span>
             </div>
           )}
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center justify-between mb-2">
             <h2 className="font-semibold">
               Сумма • {totalItems} {totalItems === 1 ? 'товар' : 'товара'}
             </h2>
             <p className="font-semibold">{formatCurrency(totalPrice)} ₽</p>
           </div>
-
-          <Button className="w-full justify-center" onClick={checkout} disabled={!Boolean(totalItems>0 )}>
+          <Button className="mt-4 w-full justify-center" onClick={checkout} disabled={!Boolean(totalItems>0 )}>
             <h2 className="font-semibold">Оформить заказ</h2>
           </Button>
         </div>

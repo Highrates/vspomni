@@ -63,6 +63,7 @@ const ADMIN_API_PATH_SAMPLES = [
   '/api/v1/orders/admin/abc/mark-paid',
   '/api/v1/orders/admin/abc/packing',
   '/api/v1/auth/admin/me',
+  '/api/v1/cashback/admin/settings',
 ] as const;
 
 describe('admin BFF allowlist sync', () => {

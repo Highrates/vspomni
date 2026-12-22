@@ -348,9 +348,15 @@ export function OrderDetailClient({
       const giftBlocksPartial =
         (row.giftCertificateAmount ?? 0) > 0 ||
         Boolean(row.giftPurchaseDenominationId);
-      if (giftBlocksPartial && refundSug < (row.refundRemaining ?? 0)) {
+      const cashbackBlocksPartial =
+        (row.cashbackSpent ?? 0) > 0 || (row.cashbackEarned ?? 0) > 0;
+      if ((giftBlocksPartial || cashbackBlocksPartial) && refundSug < (row.refundRemaining ?? 0)) {
         setError(
-          `${GIFT_PARTIAL_REFUND_POLICY} Переплата ${formatAdminMoney(refundSug)} — оформите полный возврат вручную в блоке «Возврат».`,
+          `${
+            giftBlocksPartial
+              ? GIFT_PARTIAL_REFUND_POLICY
+              : 'Заказ с кэшбэком: доступен только полный возврат.'
+          } Переплата ${formatAdminMoney(refundSug)} — оформите полный возврат вручную в блоке «Возврат».`,
         );
         return;
       }
@@ -517,6 +523,7 @@ export function OrderDetailClient({
     canShip: false,
     canSendTracking: false,
     canDeliver: false,
+    canRetryCashbackAccrual: false,
     canRefund: false,
   };
 
@@ -535,8 +542,13 @@ export function OrderDetailClient({
     ),
   );
 
+  const canRetryCashbackAccrual = Boolean(a.canRetryCashbackAccrual);
   const primaryActions =
-    canMarkPaid || a.canStartPacking || a.canDeliver || a.canCancel;
+    canMarkPaid ||
+    a.canStartPacking ||
+    a.canDeliver ||
+    canRetryCashbackAccrual ||
+    a.canCancel;
   const hasAsideActions =
     primaryActions || a.canShip || canSendTracking || canRefund;
   const stockNotRestoredOnRefund =
@@ -864,7 +876,11 @@ export function OrderDetailClient({
 
           {order.promoCode ||
           order.giftCertificateCode ||
-          order.giftPurchaseDenominationId ? (
+          order.giftPurchaseDenominationId ||
+          (order.cashbackSpent ?? 0) > 0 ||
+          (order.cashbackEarned ?? 0) > 0 ||
+          order.cashbackEarnPercent != null ||
+          order.cashbackRefund ? (
             <div className={styles.orderAccordion}>
               <div className={styles.orderAccordionHead}>
                 <span className={styles.orderAccordionTitle}>Скидки</span>
@@ -898,6 +914,56 @@ export function OrderDetailClient({
                         )}
                       </dd>
                     </div>
+                  ) : null}
+                  {(order.cashbackSpent ?? 0) > 0 ? (
+                    <div className={styles.detailDlRow}>
+                      <dt>Списано баллов</dt>
+                      <dd>{order.cashbackSpent}</dd>
+                    </div>
+                  ) : null}
+                  {(order.cashbackEarned ?? 0) > 0 ? (
+                    <div className={styles.detailDlRow}>
+                      <dt>Начислено баллов</dt>
+                      <dd>
+                        {order.cashbackEarned}
+                        {order.cashbackEarnPercent != null
+                          ? ` (${order.cashbackEarnPercent}%)`
+                          : ''}
+                      </dd>
+                    </div>
+                  ) : null}
+                  {order.cashbackEarnPercent != null ? (
+                    <div className={styles.detailDlRow}>
+                      <dt>Процент кэшбэка</dt>
+                      <dd>{order.cashbackEarnPercent}%</dd>
+                    </div>
+                  ) : null}
+                  {order.cashbackExpectedEarn != null ? (
+                    <div className={styles.detailDlRow}>
+                      <dt>Ожидаемое начисление</dt>
+                      <dd>
+                        {order.cashbackExpectedEarn} баллов
+                        {order.cashbackExpectedEarnBase != null
+                          ? ` · база ${order.cashbackExpectedEarnBase} ₽`
+                          : ''}
+                      </dd>
+                    </div>
+                  ) : null}
+                  {order.cashbackRefund ? (
+                    <>
+                      <div className={styles.detailDlRow}>
+                        <dt>Возврат баллов</dt>
+                        <dd>{order.cashbackRefund.returnedSpend}</dd>
+                      </div>
+                      <div className={styles.detailDlRow}>
+                        <dt>Списание начисления</dt>
+                        <dd>{order.cashbackRefund.clawed}</dd>
+                      </div>
+                      <div className={styles.detailDlRow}>
+                        <dt>Недостача</dt>
+                        <dd>{order.cashbackRefund.shortfall}</dd>
+                      </div>
+                    </>
                   ) : null}
                   {order.giftPurchaseDenominationId ? (
                     <div className={styles.detailDlRow}>
@@ -1194,6 +1260,31 @@ export function OrderDetailClient({
                   <dd>−{formatAdminMoney(order.giftCertificateAmount ?? 0)}</dd>
                 </div>
               ) : null}
+              {(order.cashbackSpent ?? 0) > 0 ? (
+                <div className={`${styles.orderTotalRow} ${styles.orderTotalRowMinus}`}>
+                  <dt>Кэшбэк</dt>
+                  <dd>−{formatAdminMoney(order.cashbackSpent ?? 0)}</dd>
+                </div>
+              ) : null}
+              {(order.cashbackEarned ?? 0) > 0 ? (
+                <div className={styles.orderTotalRow}>
+                  <dt>Начислено баллов</dt>
+                  <dd>{order.cashbackEarned}</dd>
+                </div>
+              ) : order.cashbackExpectedEarn != null ? (
+                <div className={styles.orderTotalRow}>
+                  <dt>Ожидаемый кэшбэк</dt>
+                  <dd>
+                    {order.cashbackExpectedEarn}
+                    {order.cashbackEarnPercent != null
+                      ? ` (${order.cashbackEarnPercent}%)`
+                      : ''}
+                    {order.cashbackExpectedEarnBase != null
+                      ? ` · база ${order.cashbackExpectedEarnBase} ₽`
+                      : ''}
+                  </dd>
+                </div>
+              ) : null}
               {order.shippingCost > 0 ? (
                 <div className={styles.orderTotalRow}>
                   <dt>Доставка</dt>
@@ -1345,6 +1436,29 @@ export function OrderDetailClient({
                   }
                 >
                   Доставлен
+                </AdminCompactBtn>
+              ) : null}
+
+              {canRetryCashbackAccrual ? (
+                <AdminCompactBtn
+                  type="button"
+                  variant="accent"
+                  disabled={busy}
+                  onClick={() =>
+                    askConfirm({
+                      title: 'Начислить повторно',
+                      message: `Начислить кэшбэк по заказу ${order.number} повторно?`,
+                      confirmLabel: 'Начислить повторно',
+                      run: () =>
+                        runAction(
+                          `orders/admin/${orderId}/accrue-cashback`,
+                          undefined,
+                          'Кэшбэк начислен',
+                        ),
+                    })
+                  }
+                >
+                  Начислить повторно
                 </AdminCompactBtn>
               ) : null}
 
@@ -1565,6 +1679,18 @@ export function OrderDetailClient({
                         {GIFT_PARTIAL_REFUND_POLICY}
                       </p>
                     ) : null}
+                    {(order.cashbackSpent ?? 0) > 0 ||
+                    (order.cashbackEarned ?? 0) > 0 ? (
+                      <p className={styles.orderHint} role="note">
+                        Заказ с кэшбэком: только полный возврат. Потраченные баллы
+                        вернутся, начисление спишется с доступного остатка.
+                      </p>
+                    ) : order.cashbackEarnPercent != null ? (
+                      <p className={styles.orderHint} role="note">
+                        Частичный возврат до начисления уменьшает будущий кэшбэк:
+                        база считается от оставшейся оплаты, сначала с товаров.
+                      </p>
+                    ) : null}
                     <AdminTextField
                       label="Сумма ₽"
                       value={refundAmount}
@@ -1574,12 +1700,16 @@ export function OrderDetailClient({
                       disabled={
                         busy ||
                         (order.giftCertificateAmount ?? 0) > 0 ||
-                        Boolean(order.giftPurchaseDenominationId)
+                        Boolean(order.giftPurchaseDenominationId) ||
+                        (order.cashbackSpent ?? 0) > 0 ||
+                        (order.cashbackEarned ?? 0) > 0
                       }
                       inputMode="numeric"
                     />
                     {(order.giftCertificateAmount ?? 0) > 0 ||
-                    order.giftPurchaseDenominationId ? (
+                    order.giftPurchaseDenominationId ||
+                    (order.cashbackSpent ?? 0) > 0 ||
+                    (order.cashbackEarned ?? 0) > 0 ? (
                       <p className={styles.orderHint}>
                         Сумма зафиксирована на полный остаток по карте (
                         {formatAdminMoney(order.refundRemaining)}).
@@ -1617,7 +1747,9 @@ export function OrderDetailClient({
                           ? !refundAmount
                           : !(
                               (order.giftCertificateAmount ?? 0) > 0 ||
-                              order.giftPurchaseDenominationId
+                              order.giftPurchaseDenominationId ||
+                              (order.cashbackSpent ?? 0) > 0 ||
+                              (order.cashbackEarned ?? 0) > 0
                             ))
                       }
                       onClick={() =>
@@ -1627,15 +1759,21 @@ export function OrderDetailClient({
                             const giftFullOnly =
                               (order.giftCertificateAmount ?? 0) > 0 ||
                               Boolean(order.giftPurchaseDenominationId);
+                            const cashbackFullOnly =
+                              (order.cashbackSpent ?? 0) > 0 ||
+                              (order.cashbackEarned ?? 0) > 0;
+                            const fullOnly = giftFullOnly || cashbackFullOnly;
                             const amt =
-                              giftFullOnly && order.refundRemaining > 0
+                              fullOnly && order.refundRemaining > 0
                                 ? order.refundRemaining
                                 : Number(refundAmount);
                             if (providerRefund) {
                               return `Вернуть ${amt} ₽ через ЮKassa по заказу ${order.number}?${
                                 giftFullOnly
                                   ? ' Сертификат вернётся на баланс только при полном возврате.'
-                                  : ''
+                                  : cashbackFullOnly
+                                    ? ' Баллы кэшбэка пересчитаются только при полном возврате.'
+                                    : ''
                               }`;
                             }
                             return amt > 0
@@ -1648,8 +1786,12 @@ export function OrderDetailClient({
                             const giftFullOnly =
                               (order.giftCertificateAmount ?? 0) > 0 ||
                               Boolean(order.giftPurchaseDenominationId);
+                            const cashbackFullOnly =
+                              (order.cashbackSpent ?? 0) > 0 ||
+                              (order.cashbackEarned ?? 0) > 0;
                             const amount =
-                              giftFullOnly && order.refundRemaining > 0
+                              (giftFullOnly || cashbackFullOnly) &&
+                              order.refundRemaining > 0
                                 ? order.refundRemaining
                                 : Number(refundAmount);
                             return runAction(
@@ -1855,7 +1997,8 @@ export function OrderDetailClient({
           order.discountTotal > 0 ||
           Boolean(order.promoCode) ||
           (order.giftCertificateAmount ?? 0) > 0 ||
-          Boolean(order.giftCertificateCode)
+          Boolean(order.giftCertificateCode) ||
+          (order.cashbackSpent ?? 0) > 0
         }
         onClose={() => setItemsModalOpen(false)}
         onSave={saveItems}

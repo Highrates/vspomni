@@ -26,6 +26,24 @@ describe('admin-sections ACL', () => {
     expect(resolveAdminSectionFromApiPath('/api/v1/orders/admin/1/mark-paid')).toBe(
       'orders_finance',
     );
+    expect(
+      resolveAdminSectionFromApiPath('/api/v1/cashback/admin/users/u1'),
+    ).toBe('users');
+    expect(
+      resolveAdminSectionFromApiPath(
+        '/api/v1/cashback/admin/users/u1/adjust',
+        'POST',
+      ),
+    ).toBe('cashback_finance');
+    expect(resolveAdminSectionFromApiPath('/api/v1/cms/admin/pages/cashback')).toBe(
+      'blog_or_settings',
+    );
+    expect(resolveAdminSectionFromApiPath('/api/v1/cms/admin/pages/privacy')).toBe(
+      'blog',
+    );
+    expect(resolveAdminSectionFromApiPath('/api/v1/cms/admin/discard-uploads')).toBe(
+      'blog_or_settings',
+    );
   });
 
   it('maps pathnames', () => {
@@ -35,6 +53,10 @@ describe('admin-sections ACL', () => {
       resolveAdminSectionFromPathname('/admin/catalog/aroma-note-definitions'),
     ).toBe('catalog');
     expect(resolveAdminSectionFromPathname('/admin/unpacking')).toBe('settings');
+    expect(resolveAdminSectionFromPathname('/admin/settings/cashback/rules')).toBe(
+      'settings',
+    );
+    expect(resolveAdminSectionFromPathname('/admin/pages/legal/cashback')).toBe('blog');
     expect(resolveAdminSectionFromPathname('/admin/quiz')).toBe(null);
   });
 

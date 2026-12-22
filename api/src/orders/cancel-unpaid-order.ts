@@ -1,5 +1,6 @@
 import { OrderStatus, PaymentStatus, Prisma } from '@prisma/client';
 import { releaseGiftCertificateForOrder } from '../gift-certificates/gift-certificate-hold.util';
+import { releaseCashbackHoldForOrder } from '../cashback/cashback-wallet.util';
 import { releaseStockReserve } from './order-stock';
 
 type Tx = Prisma.TransactionClient;
@@ -50,6 +51,9 @@ export async function cancelUnpaidOrderInTx(
   );
   await releaseGiftCertificateForOrder(tx, opts.orderId, {
     note: opts.giftNote?.trim() || 'Возврат при отмене заказа',
+  });
+  await releaseCashbackHoldForOrder(tx, opts.orderId, {
+    note: 'Возврат резерва баллов при отмене заказа',
   });
   // Снимаем hold промокода (иначе слот останется до CASCADE при удалении заказа).
   await tx.promoCodeRedemption.deleteMany({ where: { orderId: opts.orderId } });

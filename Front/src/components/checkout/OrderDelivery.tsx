@@ -498,11 +498,11 @@ export default function OrderDelivery() {
   if (loading) {
     return (
       <section className="select-none">
-        <div className="mb-6 sm:mb-8 md:mb-10">
-          <h2 className="text-2xl sm:text-3xl md:text-[32px] leading-tight font-semibold mb-4 sm:mb-5 md:mb-6">
+        <div>
+          <h2 className="mb-3 text-lg font-semibold leading-tight sm:mb-5 sm:text-2xl md:mb-6 md:text-[28px]">
             Доставка
           </h2>
-          <p className="text-black/40 text-sm sm:text-base">Загрузка...</p>
+          <p className="text-sm text-black/40 sm:text-base">Загрузка...</p>
         </div>
       </section>
     )
@@ -511,17 +511,17 @@ export default function OrderDelivery() {
   return (
     <>
       <section className="select-none">
-        <div className="mb-6 sm:mb-8 md:mb-10 min-w-0">
-          <h2 className="text-2xl sm:text-3xl md:text-[32px] leading-tight font-semibold mb-4 sm:mb-5 md:mb-6">
+        <div className="min-w-0">
+          <h2 className="mb-3 text-lg font-semibold leading-tight sm:mb-5 sm:text-2xl md:mb-6 md:text-[28px]">
             Доставка
           </h2>
 
           {addresses.length === 0 ? (
-            <p className="text-black/40 mb-6">
+            <p className="mb-3 text-[13px] text-black/40 sm:mb-6 sm:text-base">
               У вас пока нет сохраненных адресов доставки
             </p>
           ) : (
-            <ul className="space-y-4 sm:space-y-5 md:space-y-6 mb-4 sm:mb-5 md:mb-6">
+            <ul className="mb-3 space-y-3 sm:mb-5 sm:space-y-5 md:mb-6 md:space-y-6">
               {addresses.map((address) => {
                 const addrComment = displayStreetAddress2Comment(
                   address.streetAddress2,
@@ -583,7 +583,7 @@ export default function OrderDelivery() {
           <button
             type="button"
             onClick={() => setModalVisible(true)}
-            className="w-full h-10 sm:h-11 rounded-full border border-black text-sm sm:text-[15px] md:text-[16px] font-semibold hover:bg-black/[0.03] transition"
+            className="h-12 w-full rounded-full border border-black text-[15px] font-semibold transition hover:bg-black/[0.03] sm:text-base"
           >
             + Новый адрес
           </button>
@@ -617,7 +617,7 @@ function AddressOptions({
     <>
       <DropdownMenu open={dropdownOpen} onOpenChange={setDropdownOpen}>
         <DropdownMenuTrigger asChild>
-          <div className="mt-1 ml-2 inline-flex h-[22px] w-[22px] items-center justify-center rounded-[6px] bg-[#FAFAFA] hover:bg-black/4 border border-black/20 relative cursor-pointer">
+          <div className="mt-0.5 ml-1 inline-flex h-9 w-9 items-center justify-center rounded-lg border border-black/15 bg-[#FAFAFA] hover:bg-black/5 relative cursor-pointer">
             <svg viewBox="0 0 24 24" className="h-5 w-5 fill-black">
               <circle cx="5" cy="12" r="2" />
               <circle cx="12" cy="12" r="2" />

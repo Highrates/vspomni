@@ -10,6 +10,7 @@ import { OrderTrackingInfo } from '@/lib/order/tracking'
 import { formatOrderDate, transformOrderDetail } from '@/lib/order/transform'
 import type { OrderDetail } from '@/lib/order/types'
 import { useAuthStore } from '@/stores/useAuth'
+import { CashbackOrderHint } from '@/components/cashback/CashbackOrderHint'
 
 export default function OrderDetailClient({ orderRef }: { orderRef: string }) {
   const router = useRouter()
@@ -163,6 +164,32 @@ export default function OrderDetailClient({ orderRef }: { orderRef: string }) {
                 <dd>−{order.promoDiscountAmount.toLocaleString('ru-RU')} ₽</dd>
               </div>
             )}
+            {order.cashbackSpend > 0 && (
+              <div className="flex justify-between gap-4">
+                <dt className="text-black/50">Кэшбэк</dt>
+                <dd>−{order.cashbackSpend.toLocaleString('ru-RU')} ₽</dd>
+              </div>
+            )}
+            {order.cashbackEarned > 0 && (
+              <div className="flex justify-between gap-4 text-xs text-black/50">
+                <dt>Начислено баллов</dt>
+                <dd>+{order.cashbackEarned}</dd>
+              </div>
+            )}
+            {order.cashbackEarned <= 0 ? (
+              <CashbackOrderHint
+                statusCode={order.statusCode}
+                cashbackSpend={order.cashbackSpend}
+                cashbackEarned={order.cashbackEarned}
+                cashbackEarnPercent={order.cashbackEarnPercent}
+                giftPurchase={order.giftPurchase}
+                subtotal={order.subtotalAmount}
+                discount={order.promoDiscountAmount}
+                total={order.totalAmount}
+                refundedAmount={order.refundedAmount}
+                className="text-xs text-black/50"
+              />
+            ) : null}
             <div className="flex justify-between gap-4">
               <dt className="text-black/50">Доставка</dt>
               <dd>{order.shippingAmount.toLocaleString('ru-RU')} ₽</dd>

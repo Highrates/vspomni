@@ -52,7 +52,7 @@ const ProductGrid = dynamic(() => import('@/components/home/ProductGrid'), {
   loading: () => (
     <section
       id="vse-aromaty"
-      className="mt-4 mb-2 min-h-[120px] scroll-mt-20 sm:mt-6 sm:mb-3 md:mt-8 md:mb-4 lg:mt-10 lg:mb-5"
+      className="mt-4 mb-2 min-h-[120px] scroll-mt-16 sm:mt-6 sm:mb-3 md:mt-8 md:mb-4 md:scroll-mt-20 lg:mt-10 lg:mb-5"
       aria-hidden
     />
   ),

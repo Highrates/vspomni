@@ -7,6 +7,7 @@ import {
   sectionsMissingCatalogHint,
   sectionsMissingCertificatesCatalogHint,
   sectionsMissingFulfillmentHint,
+  sectionsMissingUsersHint,
 } from '@/lib/adminSections';
 import type { StaffSectionCatalogItem } from '@/lib/adminStaffTypes';
 import catalogStyles from '@/app/(admin)/admin/catalog/catalogAdmin.module.css';
@@ -93,6 +94,13 @@ export function StaffSectionsEditor({
           «Сертификаты: выпуск и операции» — issue / revoke / adjust. Без «Сертификаты:
           номиналы и список» нельзя создавать и править номиналы (GET для выпуска всё равно
           доступен).
+        </p>
+      ) : null}
+      {sectionsMissingUsersHint(sections).length > 0 ? (
+        <p className={catalogStyles.lead} style={{ marginTop: 12 }}>
+          «Кэшбэк: корректировка баланса» открывается с карточки покупателя. Без раздела
+          «Пользователи» карточку не открыть — добавьте «Пользователи» или снимите
+          finance-grant.
         </p>
       ) : null}
     </div>

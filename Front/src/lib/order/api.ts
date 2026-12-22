@@ -143,6 +143,13 @@ export function mapNestOrderToApi(o: NestOrderSummary | NestOrderDetail): OrderA
     total: money(o.total),
     voucherCode: detail.promoCode ?? null,
     promoDiscount: discount > 0 ? money(discount) : undefined,
+    cashbackSpend: Number(o.cashbackSpent ?? detail.cashbackSpent) || 0,
+    cashbackEarned: Number(o.cashbackEarned ?? detail.cashbackEarned) || 0,
+    cashbackEarnPercent:
+      o.cashbackEarnPercent ?? detail.cashbackEarnPercent ?? null,
+    giftPurchaseDenominationId:
+      o.giftPurchaseDenominationId ?? detail.giftPurchaseDenominationId ?? null,
+    refundedAmount: Number(o.refundedAmount ?? detail.refundedAmount) || 0,
     lines: mapLines(o.items),
     trackingNumber: tracking,
     trackingNumbers: tracking ? [tracking] : [],

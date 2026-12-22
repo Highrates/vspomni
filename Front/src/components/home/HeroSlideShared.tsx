@@ -48,10 +48,19 @@ export function HeroSlideLink({
 }
 
 /** Плашка без framer — CSS fade/slide (см. .hero-plaque-* в globals). */
+/** Держит плашку у нижнего края слайда: inset-0 + items-end, без привязки к bottom. */
+export function HeroPlaqueDock({ plaque }: { plaque: HeroPlaque }) {
+  return (
+    <div className="pointer-events-none absolute inset-0 z-20 flex items-end px-2 pb-6 sm:px-3 sm:pb-3">
+      <HeroPlaqueOverlay plaque={plaque} />
+    </div>
+  )
+}
+
 export function HeroPlaqueOverlay({ plaque }: { plaque: HeroPlaque }) {
   const href = plaque.href.trim() || HERO_PLAQUE_HREF_DEFAULT
   const shellClass =
-    'pointer-events-auto absolute bottom-3 left-3 z-20 flex max-h-[32%] w-[calc((100%-24px)*0.8)] cursor-pointer flex-row items-center gap-2.5 overflow-hidden rounded-[10px] p-1.5 shadow-[0_8px_28px_rgba(0,0,0,0.18)] sm:max-h-none sm:gap-3 sm:rounded-[14px] sm:p-2 md:w-[40%] md:gap-4 md:rounded-2xl'
+    'hero-plaque-shell pointer-events-auto relative flex max-h-[32%] w-full cursor-pointer flex-row items-center gap-2.5 overflow-hidden rounded-[12px] p-1.5 shadow-[0_8px_28px_rgba(0,0,0,0.18)] sm:max-h-none sm:w-[80%] sm:gap-3 sm:rounded-[14px] sm:p-2 md:w-[40%] md:gap-4 md:rounded-2xl'
   const shellStyle = {
     boxSizing: 'border-box' as const,
     backgroundColor: 'rgba(255, 255, 255, 0.85)',
@@ -73,7 +82,7 @@ export function HeroPlaqueOverlay({ plaque }: { plaque: HeroPlaque }) {
         />
       </div>
       <div className="hero-plaque-text flex min-w-0 flex-1 flex-col justify-center overflow-hidden text-left text-black">
-        <p className="mb-0.5 line-clamp-2 text-[10px] leading-tight font-semibold sm:mb-1.5 sm:line-clamp-none sm:text-[13px] md:text-base">
+        <p className="mb-0.5 line-clamp-2 text-[10px] leading-tight font-semibold sm:mb-1.5 sm:line-clamp-none sm:text-[13px] md:text-[14px]">
           {titleLines[0]}
           {titleLines[1] ? (
             <>
@@ -159,7 +168,7 @@ export function HeroStaticSlide({
         ) : (
           imageEl
         )}
-        {slide.plaque ? <HeroPlaqueOverlay plaque={slide.plaque} /> : null}
+        {slide.plaque ? <HeroPlaqueDock plaque={slide.plaque} /> : null}
       </div>
     </div>
   )

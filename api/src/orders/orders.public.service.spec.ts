@@ -26,6 +26,21 @@ vi.mock('../gift-certificates/gift-certificate-hold.util', () => ({
   computeGiftApplyAmount: vi.fn(),
 }));
 
+vi.mock('../cashback/cashback-wallet.util', () => ({
+  holdCashbackForOrder: vi.fn(async () => undefined),
+  sumLiveCashbackBalance: vi.fn(async () => 0),
+  releaseCashbackHoldForOrder: vi.fn(async () => false),
+  loadCashbackSettings: vi.fn(async () => ({
+    enabled: true,
+    earnPercent: 20,
+    maxSpendPercent: 100,
+    expireDays: 365,
+    minCardAmountRub: 1,
+  })),
+  captureCashbackForOrder: vi.fn(async () => undefined),
+  accrueCashbackForOrder: vi.fn(async () => null),
+}));
+
 import { releaseStockReserve } from './order-stock';
 
 const order = {
@@ -60,6 +75,7 @@ const tx = {
   promoCodeRedemption,
   orderEvent,
   $queryRaw: vi.fn().mockResolvedValue([{ id: 'x' }]),
+  $executeRaw: vi.fn().mockResolvedValue(1),
 };
 
 const prisma = {
@@ -68,10 +84,23 @@ const prisma = {
   promoCodeRedemption,
   orderEvent,
   cartSettings,
+  cashbackSettings: {
+    findUnique: vi.fn().mockResolvedValue({
+      enabled: true,
+      earnPercent: 20,
+      maxSpendPercent: 100,
+      expireDays: 365,
+      minCardAmountRub: 1,
+    }),
+  },
+  user: {
+    findUnique: vi.fn().mockResolvedValue({ cashbackBalance: 0 }),
+  },
   productVariant: {
     findFirst: vi.fn(),
   },
   $transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
+  runInRlsTransaction: vi.fn(async (_ctx: unknown, fn: () => unknown) => fn()),
 };
 
 const catalogPublic = {
@@ -181,6 +210,9 @@ describe('OrdersPublicService', () => {
     });
 
     it('требует город и адрес', async () => {
+      catalogPublic.syncCartLines.mockResolvedValue({
+        items: [{ variantId: 'v1', qty: 1, price: 1000, name: 'X', variantName: '', sku: 's', shadeId: null, shadeName: null }],
+      });
       await expect(
         service.create({
           email: 'a@b.co',
@@ -557,7 +589,7 @@ describe('OrdersPublicService', () => {
       yookassa.createRefund.mockResolvedValue({ id: 'rf1', status: 'succeeded' });
       payment.updateMany.mockResolvedValue({ count: 1 });
 
-      const res = await service.paymentStatus('yk_1', token);
+      const res = await service.paymentStatus('yk_1', { payToken: token });
       expect(res.paid).toBe(false);
       expect(res.orderStatus).toBe(OrderStatus.CANCELLED);
       expect(res.latePaymentRefunded).toBe(true);

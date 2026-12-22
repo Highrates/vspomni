@@ -10,7 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { LocalStorageService } from '../storage/local-storage.service';
 import type { UpdateCmsPageDto } from './dto/cms-page.dto';
 
-export const LEGAL_SLUGS = ['privacy', 'terms', 'delivery'] as const;
+export const LEGAL_SLUGS = ['privacy', 'terms', 'delivery', 'cashback'] as const;
 export const ABOUT_SLUG = 'about' as const;
 export const CMS_PAGE_SLUGS = [...LEGAL_SLUGS, ABOUT_SLUG] as const;
 
@@ -22,6 +22,7 @@ function defaultTitle(slug: (typeof CMS_PAGE_SLUGS)[number]): string {
   if (slug === 'privacy') return 'Политика конфиденциальности';
   if (slug === 'terms') return 'Оферта и условия пользования';
   if (slug === 'delivery') return 'Оплата и доставка';
+  if (slug === 'cashback') return 'Правила программы кэшбэка';
   return 'О нас';
 }
 

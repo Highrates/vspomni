@@ -13,6 +13,7 @@ type SummaryProps = {
   shippingLoading: boolean
   /** null / неизвестно — показываем как СДЭК (старые адреса без метки) */
   shippingCarrier?: 'cdek' | 'yandex' | 'ozon' | null
+  cashbackSpend?: number
 }
 
 export const Summary = ({
@@ -24,6 +25,7 @@ export const Summary = ({
   shipping,
   shippingLoading,
   shippingCarrier = null,
+  cashbackSpend = 0,
 }: SummaryProps) => {
   const deliveryLabel =
     shippingCarrier === 'yandex'
@@ -33,9 +35,9 @@ export const Summary = ({
         : 'Доставка СДЭК:'
 
   return (
-    <div className="p-2 sm:p-4 min-w-0">
+    <div className="min-w-0">
       {/* Сумма без учёта скидок */}
-      <div className="flex justify-between gap-3 text-lg sm:text-xl font-semibold mb-3 min-w-0">
+      <div className="mb-2 flex min-w-0 justify-between gap-3 text-[15px] font-semibold sm:mb-3 sm:text-xl">
         <span className="min-w-0 break-words">
           Сумма • {totalItems}{' '}
           {totalItems === 1 ? 'товар' : totalItems < 5 ? 'товара' : 'товаров'}
@@ -58,7 +60,7 @@ export const Summary = ({
       )}
 
       {/* Доставка */}
-      <div className="flex justify-between gap-3 text-[15px] font-medium text-gray-600 mb-3 min-w-0">
+      <div className="mb-2 flex min-w-0 justify-between gap-3 text-[15px] font-medium text-gray-600 sm:mb-3">
         <span className="min-w-0">{deliveryLabel}</span>
         <span className="shrink-0 text-right">
           {shippingLoading
@@ -69,11 +71,18 @@ export const Summary = ({
         </span>
       </div>
 
+      {cashbackSpend > 0 ? (
+        <div className="mb-2 flex min-w-0 justify-between gap-3 text-[15px] font-medium text-gray-600 sm:mb-3">
+          <span className="min-w-0">Кэшбэк</span>
+          <span className="shrink-0 text-red">−{formatCurrency(cashbackSpend)} ₽</span>
+        </div>
+      ) : null}
+
       {/* Итоговая сумма к оплате */}
-      <div className="flex justify-between items-baseline gap-3 mt-2 min-w-0">
+      <div className="mt-1 flex min-w-0 items-baseline justify-between gap-3 sm:mt-2">
         <span className="text-lg font-semibold">Итого</span>
         <span className="shrink-0 text-xl sm:text-2xl font-semibold">
-          {formatCurrency(total)} ₽
+          {formatCurrency(Math.max(0, total - cashbackSpend))} ₽
         </span>
       </div>
     </div>

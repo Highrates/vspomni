@@ -1,6 +1,6 @@
 /** Админ CMS / юр. страницы (privacy, terms, delivery). */
 
-export const LEGAL_SLUGS = ['privacy', 'terms', 'delivery'] as const;
+export const LEGAL_SLUGS = ['privacy', 'terms', 'delivery', 'cashback'] as const;
 export type LegalSlug = (typeof LEGAL_SLUGS)[number];
 
 export function isLegalSlug(slug: string): slug is LegalSlug {

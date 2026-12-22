@@ -14,6 +14,7 @@ const holdGiftCertificateForOrder = vi.fn(async () => ({
   total: 0,
 }));
 const revokeGiftCertificatesIssuedByPurchaseOrder = vi.fn(async () => 1);
+const accrueCashbackForOrder = vi.fn(async () => null);
 
 vi.mock('../gift-certificates/gift-certificate-hold.util', () => ({
   releaseGiftCertificateForOrder: (...args: unknown[]) =>
@@ -30,6 +31,16 @@ vi.mock('../gift-certificates/gift-certificate-purchase.util', async (importOrig
     ...actual,
     revokeGiftCertificatesIssuedByPurchaseOrder: (...args: unknown[]) =>
       revokeGiftCertificatesIssuedByPurchaseOrder(...args),
+  };
+});
+
+vi.mock('../cashback/cashback-wallet.util', async (importOriginal) => {
+  const actual = await importOriginal<
+    typeof import('../cashback/cashback-wallet.util')
+  >();
+  return {
+    ...actual,
+    accrueCashbackForOrder: (...args: unknown[]) => accrueCashbackForOrder(...args),
   };
 });
 
@@ -105,10 +116,17 @@ const detailOrder = {
 
 const prisma = {
   $transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)),
+  runInRlsTransaction: vi.fn(async (_ctx: unknown, fn: () => unknown) => fn()),
   order: {
     findUnique: vi.fn(),
     findUniqueOrThrow: vi.fn(),
     update: vi.fn().mockResolvedValue({}),
+  },
+  cashbackLedger: {
+    findMany: vi.fn().mockResolvedValue([]),
+  },
+  giftCertificate: {
+    findMany: vi.fn().mockResolvedValue([]),
   },
 };
 
@@ -118,6 +136,7 @@ const lifecycle = {
   notifyOrderRefund: vi.fn(async () => undefined),
   notifyOrderCancelled: vi.fn(async () => undefined),
   notifyOrderUpdated: vi.fn(async () => undefined),
+  notifyOrderDelivered: vi.fn(async () => undefined),
 };
 
 const yookassa = {
@@ -886,5 +905,146 @@ describe('OrdersAdminService.updateItems', () => {
         ],
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('OrdersAdminService.deliver + cashback retry', () => {
+  let service: OrdersAdminService;
+  const cashback = { notifyAccruals: vi.fn(async () => undefined) };
+
+  beforeEach(() => {
+    order.findUnique.mockReset();
+    order.update.mockReset();
+    $executeRaw.mockReset();
+    $queryRaw.mockReset();
+    $queryRaw.mockResolvedValue([{ id: 'o1' }]);
+    accrueCashbackForOrder.mockReset();
+    accrueCashbackForOrder.mockResolvedValue({
+      accrued: 20,
+      email: 'a@b.com',
+      orderNumber: 'JCOS-1',
+    });
+    lifecycle.addEvent.mockClear();
+    lifecycle.notifyOrderDelivered.mockClear();
+    cashback.notifyAccruals.mockClear();
+    prisma.$transaction.mockClear();
+    prisma.$transaction.mockImplementation(async (fn: (t: typeof tx) => unknown) =>
+      fn(tx),
+    );
+    prisma.order.findUnique.mockResolvedValue({
+      ...detailOrder,
+      status: OrderStatus.DELIVERED,
+      userId: 'u1',
+      cashbackAccruedAt: new Date(),
+      cashbackEarned: 20,
+    });
+    service = new OrdersAdminService(
+      prisma as never,
+      lifecycle as never,
+      yookassa as never,
+      {
+        isCdekConfigured: () => false,
+        register: vi.fn(),
+      } as never,
+      { get: vi.fn().mockReturnValue('http://localhost:5173') } as never,
+      {
+        applyRetentionForOrder: vi.fn(),
+        seedCustomerNoteFromOrder: vi.fn(),
+      } as never,
+      cashback as never,
+    );
+  });
+
+  it('меняет статус и начисляет кэшбэк в одной транзакции', async () => {
+    order.findUnique.mockResolvedValue({
+      status: OrderStatus.SHIPPED,
+      email: 'a@b.com',
+      number: 'JCOS-1',
+    });
+    order.update.mockResolvedValue({});
+
+    await service.deliver('o1', 'admin1');
+
+    expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+    expect(order.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { status: OrderStatus.DELIVERED },
+      }),
+    );
+    expect(accrueCashbackForOrder).toHaveBeenCalledWith(tx, 'o1');
+    expect(lifecycle.notifyOrderDelivered).toHaveBeenCalledWith('a@b.com', 'JCOS-1');
+    expect(cashback.notifyAccruals).toHaveBeenCalled();
+  });
+
+  it('не фиксирует доставку, если начисление падает в той же транзакции', async () => {
+    order.findUnique.mockResolvedValue({
+      status: OrderStatus.SHIPPED,
+      email: 'a@b.com',
+      number: 'JCOS-1',
+    });
+    accrueCashbackForOrder.mockRejectedValue(new Error('wallet down'));
+
+    await expect(service.deliver('o1', 'admin1')).rejects.toThrow('wallet down');
+    expect(lifecycle.notifyOrderDelivered).not.toHaveBeenCalled();
+  });
+
+  it('повторно начисляет доставленный заказ без cashbackAccruedAt', async () => {
+    order.findUnique
+      .mockResolvedValueOnce({
+        status: OrderStatus.DELIVERED,
+        cashbackAccruedAt: null,
+        userId: 'u1',
+      })
+      .mockResolvedValueOnce({
+        cashbackAccruedAt: new Date(),
+        cashbackEarned: 20,
+      });
+
+    const res = await service.retryCashbackAccrual('o1', 'admin1');
+    expect(accrueCashbackForOrder).toHaveBeenCalledWith(tx, 'o1');
+    expect(lifecycle.addEvent).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({ type: 'CASHBACK_ACCRUAL' }),
+    );
+    expect(res.actions.canRetryCashbackAccrual).toBe(false);
+  });
+
+  it('повторно начисляет оплаченную покупку сертификата в PAID', async () => {
+    order.findUnique
+      .mockResolvedValueOnce({
+        status: OrderStatus.PAID,
+        cashbackAccruedAt: null,
+        userId: 'u1',
+        giftPurchaseDenominationId: 'den1',
+      })
+      .mockResolvedValueOnce({
+        cashbackAccruedAt: new Date(),
+        cashbackEarned: 20,
+      });
+    prisma.order.findUnique.mockResolvedValue({
+      ...detailOrder,
+      status: OrderStatus.PAID,
+      userId: 'u1',
+      giftPurchaseDenominationId: 'den1',
+      cashbackAccruedAt: new Date(),
+      cashbackEarned: 20,
+    });
+
+    const res = await service.retryCashbackAccrual('o1', 'admin1');
+    expect(accrueCashbackForOrder).toHaveBeenCalledWith(tx, 'o1');
+    expect(res.actions.canRetryCashbackAccrual).toBe(false);
+  });
+
+  it('не даёт повторно начислить физический заказ в PAID', async () => {
+    order.findUnique.mockResolvedValue({
+      status: OrderStatus.PAID,
+      cashbackAccruedAt: null,
+      userId: 'u1',
+      giftPurchaseDenominationId: null,
+    });
+    await expect(service.retryCashbackAccrual('o1', 'admin1')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(accrueCashbackForOrder).not.toHaveBeenCalled();
   });
 });

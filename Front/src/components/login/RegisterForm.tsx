@@ -4,6 +4,7 @@ import { FormEvent, useState } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { toast } from 'react-toastify'
+import { Loader2 } from 'lucide-react'
 import PhoneInput from '@/components/ui/PhoneInput'
 import YandexIdLoginButton from '@/components/login/YandexIdLoginButton'
 import { isValidRuPhone } from '@/lib/ruPhone'
@@ -22,11 +23,13 @@ const RegisterForm = ({ onVerify, onLogin }: TPropss) => {
   const [lastName, setLastName] = useState<string>('')
   const [phone, setPhone] = useState<string>('+7')
   const [checked, setChecked] = useState<boolean>(false)
+  const [submitting, setSubmitting] = useState(false)
 
   const router = useRouter()
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    if (submitting) return
     if (checked && email.length > 5 && password.length > 3) {
       if (phone.trim() && !isValidRuPhone(phone)) {
         toast.error('Введите полный номер в формате +7 (900) 000-00-00')
@@ -37,6 +40,7 @@ const RegisterForm = ({ onVerify, onLogin }: TPropss) => {
         toast.error(passwordError)
         return
       }
+      setSubmitting(true)
       try {
         // Nest: POST /auth/register/start → OTP на email (пароль держим в памяти вкладки до complete)
         const result = await signUpService(email, password)
@@ -44,6 +48,7 @@ const RegisterForm = ({ onVerify, onLogin }: TPropss) => {
         if (!result.otpSent) {
           // Email занят / лимит — Nest отвечает нейтрально (без user enumeration)
           toast.info(result.message)
+          setSubmitting(false)
           return
         }
 
@@ -73,6 +78,7 @@ const RegisterForm = ({ onVerify, onLogin }: TPropss) => {
           errorMessage = errorMessage.replace('SignUp failed:', 'Ошибка регистрации:')
         }
         toast.error(errorMessage)
+        setSubmitting(false)
       }
     }
   }
@@ -111,7 +117,7 @@ const RegisterForm = ({ onVerify, onLogin }: TPropss) => {
         <YandexIdLoginButton />
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4" aria-busy={submitting}>
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-sm text-gray-600 mb-1">Имя</label>
@@ -120,7 +126,8 @@ const RegisterForm = ({ onVerify, onLogin }: TPropss) => {
               placeholder="Имя"
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
-              className="w-full px-4 py-3 bg-gray-100 border-0 rounded"
+              disabled={submitting}
+              className="w-full px-4 py-3 bg-gray-100 border-0 rounded disabled:opacity-60"
             />
           </div>
           <div>
@@ -130,7 +137,8 @@ const RegisterForm = ({ onVerify, onLogin }: TPropss) => {
               placeholder="Фамилия"
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
-              className="w-full px-4 py-3 bg-gray-100 border-0 rounded"
+              disabled={submitting}
+              className="w-full px-4 py-3 bg-gray-100 border-0 rounded disabled:opacity-60"
             />
           </div>
         </div>
@@ -141,7 +149,8 @@ const RegisterForm = ({ onVerify, onLogin }: TPropss) => {
             placeholder="example@mail.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full px-4 py-3 bg-gray-100 border-0 rounded"
+            disabled={submitting}
+            className="w-full px-4 py-3 bg-gray-100 border-0 rounded disabled:opacity-60"
             required
           />
         </div>
@@ -159,7 +168,8 @@ const RegisterForm = ({ onVerify, onLogin }: TPropss) => {
             placeholder="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full px-4 py-3 bg-gray-100 border-0 rounded"
+            disabled={submitting}
+            className="w-full px-4 py-3 bg-gray-100 border-0 rounded disabled:opacity-60"
             required
           />
         </div>
@@ -170,7 +180,8 @@ const RegisterForm = ({ onVerify, onLogin }: TPropss) => {
             id="terms"
             checked={checked}
             onChange={(e) => setChecked(e.target.checked)}
-            className="mt-1 w-5 h-5 accent-blue-500 cursor-pointer"
+            disabled={submitting}
+            className="mt-1 w-5 h-5 accent-blue-500 cursor-pointer disabled:opacity-60"
           />
           <label
             htmlFor="terms"
@@ -196,11 +207,24 @@ const RegisterForm = ({ onVerify, onLogin }: TPropss) => {
 
         <button
           type="submit"
-          disabled={!checked}
-          className="w-full bg-black text-white rounded-full py-3 text-base font-medium hover:bg-gray-900 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          disabled={!checked || submitting}
+          aria-busy={submitting}
+          className="w-full bg-black text-white rounded-full py-3 text-base font-medium hover:bg-gray-900 disabled:opacity-50 disabled:cursor-not-allowed transition-colors inline-flex items-center justify-center gap-2"
         >
-          Далее
+          {submitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              Отправляем код…
+            </>
+          ) : (
+            'Далее'
+          )}
         </button>
+        {submitting ? (
+          <p className="text-center text-sm text-gray-500" role="status">
+            Отправляем код на почту. Это может занять несколько секунд.
+          </p>
+        ) : null}
       </form>
     </div>
   )

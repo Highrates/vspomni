@@ -131,6 +131,10 @@ describe('AuthService.registerBuyer', () => {
   });
 
   it('claimGuestOrders привязывает заказы с userId=null', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      email: 'a@b.co',
+      emailVerifiedAt: new Date(),
+    });
     prisma.order.updateMany.mockResolvedValue({ count: 2 });
     await expect(
       svc.claimGuestOrders('u1', 'guest-abc', 'A@B.co'),
@@ -150,6 +154,10 @@ describe('AuthService.registerBuyer', () => {
   });
 
   it('claimGuestOrders только по email (без guestId)', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      email: 'guest@mail.ru',
+      emailVerifiedAt: new Date(),
+    });
     prisma.order.updateMany.mockResolvedValue({ count: 1 });
     await expect(svc.claimGuestOrders('u1', null, 'guest@mail.ru')).resolves.toEqual({
       claimed: 1,
@@ -160,6 +168,80 @@ describe('AuthService.registerBuyer', () => {
         OR: [{ email: { equals: 'guest@mail.ru', mode: 'insensitive' } }],
       },
       data: { userId: 'u1' },
+    });
+  });
+
+  it('claimGuestOrders не привязывает по email без подтверждённой почты', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      email: 'guest@mail.ru',
+      emailVerifiedAt: null,
+    });
+    prisma.order.updateMany.mockResolvedValue({ count: 1 });
+    await expect(svc.claimGuestOrders('u1', 'guest-abc', 'guest@mail.ru')).resolves.toEqual({
+      claimed: 1,
+    });
+    expect(prisma.order.updateMany).toHaveBeenCalledWith({
+      where: {
+        userId: null,
+        OR: [{ guestId: 'guest-abc' }],
+      },
+      data: { userId: 'u1' },
+    });
+  });
+});
+
+describe('AuthService.claimGuestOrders cashback catch-up', () => {
+  const prisma = {
+    user: {
+      findUnique: vi.fn(),
+    },
+    order: {
+      updateMany: vi.fn(),
+    },
+  };
+  const jwt = { sign: vi.fn(() => 'token'), verify: vi.fn() };
+  const mail = {
+    isConfigured: vi.fn(() => false),
+    sendPasswordResetLink: vi.fn(),
+  };
+  const cashback = { accrueClaimedOrders: vi.fn() };
+  let svc: AuthService;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prisma.order.updateMany.mockResolvedValue({ count: 0 });
+    prisma.user.findUnique.mockResolvedValue({
+      email: 'a@b.co',
+      emailVerifiedAt: new Date(),
+    });
+    cashback.accrueClaimedOrders.mockResolvedValue(undefined);
+    svc = new AuthService(
+      prisma as never,
+      jwt as never,
+      mail as never,
+      cashback as never,
+    );
+  });
+
+  it('догоняет начисление даже если claimed=0', async () => {
+    await expect(svc.claimGuestOrders('u1', 'guest-abc', 'a@b.co')).resolves.toEqual({
+      claimed: 0,
+    });
+    expect(cashback.accrueClaimedOrders).toHaveBeenCalledWith('u1');
+  });
+
+  it('догоняет начисление без guestId и email', async () => {
+    await expect(svc.claimGuestOrders('u1', null, null)).resolves.toEqual({
+      claimed: 0,
+    });
+    expect(prisma.order.updateMany).not.toHaveBeenCalled();
+    expect(cashback.accrueClaimedOrders).toHaveBeenCalledWith('u1');
+  });
+
+  it('не блокирует вход при ошибке начисления', async () => {
+    cashback.accrueClaimedOrders.mockRejectedValue(new Error('wallet down'));
+    await expect(svc.claimGuestOrders('u1', 'guest-abc', 'a@b.co')).resolves.toEqual({
+      claimed: 0,
     });
   });
 });
@@ -274,6 +356,10 @@ describe('AuthService (base)', () => {
       typ: 'pwreset',
     });
     prisma.user.findFirst.mockResolvedValue({ id: 'u-etl' });
+    prisma.user.findUnique.mockResolvedValue({
+      email: 'buyer@example.com',
+      emailVerifiedAt: new Date(),
+    });
     prisma.user.update.mockResolvedValue({});
     prisma.order.updateMany.mockResolvedValue({ count: 2 });
 
@@ -287,6 +373,7 @@ describe('AuthService (base)', () => {
         data: expect.objectContaining({
           passwordHash: expect.any(String),
           tokenVersion: { increment: 1 },
+          emailVerifiedAt: expect.any(Date),
         }),
       }),
     );

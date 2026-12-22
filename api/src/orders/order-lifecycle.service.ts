@@ -20,7 +20,8 @@ export type OrderEventType =
   | 'CARRIER_COST'
   | 'ADDRESS_UPDATED'
   | 'ITEMS_UPDATED'
-  | 'SURCHARGE_PAID';
+  | 'SURCHARGE_PAID'
+  | 'CASHBACK_ACCRUAL';
 
 @Injectable()
 export class OrderLifecycleService {

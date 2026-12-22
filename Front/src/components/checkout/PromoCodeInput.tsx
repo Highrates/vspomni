@@ -26,7 +26,7 @@ export const PromoCodeInput = () => {
   const isExpanded = expandedByUser ?? Boolean(appliedPromoCode || error)
 
   const appliedBlock = (
-    <div className="flex items-center justify-between mt-4 p-3 bg-green-50 border border-green-200 rounded-sm">
+    <div className="mt-3 flex items-center justify-between rounded-xl border border-green-200 bg-green-50 p-3">
       <div>
         <p className="text-sm font-medium text-green-800">
           Промокод применён
@@ -44,17 +44,17 @@ export const PromoCodeInput = () => {
   )
 
   return (
-    <div className="gap-2 p-3 sm:p-4 border rounded-lg shadow-md mb-8 mt-8 sm:mt-12.5 min-w-0 overflow-x-clip">
+    <div className="mb-3 mt-3 min-w-0 overflow-x-clip sm:mb-6 sm:mt-6">
       <div
-        className="flex items-start sm:items-center w-full gap-2 justify-between cursor-pointer min-w-0"
+        className="flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-between gap-3"
         onClick={() => setIsExpanded(!isExpanded)}
       >
-        <label className="min-w-0 flex-1 text-base sm:text-xl font-semibold text-black leading-snug cursor-pointer">
+        <label className="min-w-0 flex-1 cursor-pointer text-[15px] font-semibold leading-snug text-black sm:text-xl">
           Добавить промокод
         </label>
         <button
           type="button"
-          className="shrink-0 w-10 h-10 flex items-center justify-center hover:bg-gray-100 rounded-full transition-colors border border-black/10"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-black/10 transition-colors hover:bg-black/[0.04]"
           onClick={(e) => {
             e.stopPropagation()
             setIsExpanded(!isExpanded)
@@ -74,14 +74,14 @@ export const PromoCodeInput = () => {
           {appliedPromoCode ? (
             appliedBlock
           ) : (
-            <div className="flex items-center h-12.5 mt-4">
+            <div className="mt-2 flex h-12 items-center gap-2">
               <input
                 type="text"
                 name="promoCode"
                 placeholder="Введите код"
                 autoComplete="off"
                 autoCapitalize="characters"
-                className="font-medium border-[0.5px] border-black/8 bg-[#FAFAFA] rounded-sm p-2 w-full h-12.5 mr-2 focus:outline-none focus:border-black/20"
+                className="checkout-input h-12 w-full min-w-0 rounded-xl border border-black/10 bg-[#FAFAFA] px-4 text-base font-medium outline-none focus:border-black/30"
                 value={promoCode}
                 onChange={(e) => setPromoCode(e.target.value)}
                 onKeyDown={handleKeyDown}
@@ -92,7 +92,7 @@ export const PromoCodeInput = () => {
                   !promoCode.trim() || isLoading
                     ? 'bg-[#A3A3A3] cursor-not-allowed'
                     : 'bg-black hover:bg-gray-800'
-                } text-white p-2 rounded-sm w-12.5 h-12.5 flex items-center justify-center`}
+                } flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white`}
                 disabled={!promoCode.trim() || isLoading}
                 onClick={() => void apply()}
               >

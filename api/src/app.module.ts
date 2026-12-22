@@ -13,6 +13,7 @@ import { BlogModule } from './blog/blog.module';
 import { CmsModule } from './cms/cms.module';
 import { PromoModule } from './promo/promo.module';
 import { GiftCertificatesModule } from './gift-certificates/gift-certificates.module';
+import { CashbackModule } from './cashback/cashback.module';
 import { OrdersModule } from './orders/orders.module';
 import { SearchModule } from './search/search.module';
 import { AccountModule } from './account/account.module';
@@ -54,6 +55,7 @@ import { RlsInterceptor } from './rls/rls.interceptor';
     CmsModule,
     PromoModule,
     GiftCertificatesModule,
+    CashbackModule,
     OrdersModule,
     SearchModule,
     AccountModule,

@@ -7,7 +7,7 @@ import 'swiper/css/navigation'
 import 'swiper/css/pagination'
 import Image from 'next/image'
 import {
-  HeroPlaqueOverlay,
+  HeroPlaqueDock,
   HeroSlideLink,
   type HeroSlideView,
 } from './HeroSlideShared'
@@ -39,7 +39,7 @@ export default function HeroCarousel({
       modules={[Pagination, Navigation]}
       pagination={{
         clickable: true,
-        dynamicBullets: true,
+        dynamicBullets: false,
         enabled: paginationEnabled,
       }}
       navigation={multi}
@@ -82,7 +82,7 @@ export default function HeroCarousel({
               ) : (
                 imageEl
               )}
-              {slide.plaque ? <HeroPlaqueOverlay plaque={slide.plaque} /> : null}
+              {slide.plaque ? <HeroPlaqueDock plaque={slide.plaque} /> : null}
             </div>
           </SwiperSlide>
         )

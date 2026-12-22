@@ -98,6 +98,12 @@ model User {
   staffDeletedAt   DateTime?
   /// Инкремент инвалидирует выданные JWT (reset пароля, deactivate, delete, смена adminSections)
   tokenVersion     Int       @default(0)
+  /// Когда почта аккаунта подтверждена (OTP регистрации, сброс пароля, Яндекс ID)
+  emailVerifiedAt  DateTime?
+  /// Доступные баллы кэшбэка (1 балл = 1 ₽)
+  cashbackBalance  Int       @default(0)
+  /// Баллы в холде неоплаченных заказов
+  cashbackHeld     Int       @default(0)
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
@@ -105,6 +111,9 @@ model User {
   blogPosts BlogPost[]
   addresses UserAddress[]
   giftCertificates GiftCertificate[]
+  cashbackLots     CashbackLot[]
+  cashbackLedger   CashbackLedger[]
+  cashbackHolds    CashbackHoldAllocation[]
   productReviews ProductReview[]
   moderatedReviews ProductReview[] @relation("ReviewModerator")
   favorites        UserFavorite[]
@@ -833,6 +842,15 @@ model Order {
   giftCertificate       GiftCertificate? @relation("OrderRedeemedGift", fields: [giftCertificateId], references: [id], onDelete: SetNull)
   /// Сколько ₽ списано с баланса сертификата (hold при create → finalize при PAID)
   giftCertificateAmount Int           @default(0)
+  /// Сколько баллов списано с кэшбэка (hold при create → capture при PAID)
+  cashbackSpent         Int           @default(0)
+  cashbackHeld          Boolean       @default(false)
+  cashbackCaptured      Boolean       @default(false)
+  /// Начислено после доставки / оплаты сертификата
+  cashbackEarned        Int           @default(0)
+  cashbackEarnBase      Int           @default(0)
+  cashbackEarnPercent   Int?
+  cashbackAccruedAt     DateTime?
   /// Покупка сертификата на сайте (не товарный заказ)
   giftPurchaseDenominationId String?
   giftPurchaseDenomination   GiftCertificateDenomination? @relation(fields: [giftPurchaseDenominationId], references: [id], onDelete: SetNull)
@@ -1463,6 +1481,88 @@ enum GiftCertificateLedgerKind {
   RELEASE
   ADJUST
   REVOKE
+}
+
+enum CashbackLedgerKind {
+  ACCRUAL
+  HOLD
+  CAPTURE
+  RELEASE
+  REFUND_SPEND
+  CLAWBACK
+  EXPIRE
+  ADJUST
+}
+
+/// Настройки программы кэшбэка (singleton id=default).
+model CashbackSettings {
+  id               String   @id @default("default")
+  enabled          Boolean  @default(true)
+  /// Процент начисления, 0–100
+  earnPercent      Int      @default(20)
+  /// Макс. доля оплаты баллами, 0–100
+  maxSpendPercent  Int      @default(100)
+  /// Срок жизни баллов в днях; 0 = без срока
+  expireDays       Int      @default(365)
+  /// Минимум к оплате картой, ₽
+  minCardAmountRub Int      @default(1)
+  lastEditedByUserId String?
+  lastEditedByEmail  String?
+  updatedAt        DateTime @updatedAt
+}
+
+/// Пачка начисленных баллов со сроком сгорания. Списание FIFO по expiresAt.
+model CashbackLot {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderId   String?
+  amount    Int
+  remaining Int
+  expiresAt DateTime?
+  createdAt DateTime  @default(now())
+
+  holds CashbackHoldAllocation[]
+
+  @@index([userId, expiresAt, createdAt])
+  @@index([orderId])
+  @@index([expiresAt])
+}
+
+/// Разбивка hold по пачкам — чтобы release/refund вернул те же лоты.
+model CashbackHoldAllocation {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orderId   String
+  lotId     String
+  lot       CashbackLot @relation(fields: [lotId], references: [id], onDelete: Restrict)
+  amount    Int
+  captured  Boolean     @default(false)
+  released  Boolean     @default(false)
+  createdAt DateTime    @default(now())
+
+  @@index([orderId])
+  @@index([userId])
+  @@index([lotId])
+}
+
+model CashbackLedger {
+  id           String             @id @default(cuid())
+  userId       String
+  user         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind         CashbackLedgerKind
+  /// Знаковая сумма для доступного баланса
+  amount       Int
+  balanceAfter Int
+  heldAfter    Int
+  orderId      String?
+  actorUserId  String?
+  note         String?
+  createdAt    DateTime           @default(now())
+
+  @@index([userId, createdAt])
+  @@index([orderId])
 }
 
 enum GiftCertificateSource {

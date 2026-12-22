@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import { fetchCashbackSettings } from '@/api/cashbackApi'
 import ArticlePageNoscript from '@/components/article/ArticlePageNoscript'
 import PublicPageBreadcrumbs from '@/components/layout/PublicPageBreadcrumbs'
 import { loadArticleBySlug } from '@/lib/article/articlePageLoader'
@@ -33,6 +34,9 @@ export default async function ArticlePage({ params }: PageProps) {
     notFound()
   }
 
+  const cashbackSettings =
+    id === 'cashback' ? await fetchCashbackSettings().catch(() => null) : null
+
   const label = article.title.trim()
   const path = `/article/${encodeURIComponent(id)}`
   const jsonLd = articleJsonLdObject(article, path)
@@ -43,13 +47,17 @@ export default async function ArticlePage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <ArticlePageNoscript article={article} />
+      <ArticlePageNoscript article={article} cashbackSettings={cashbackSettings} />
       <PublicPageBreadcrumbs
         items={breadcrumbArticle(label)}
         currentPath={path}
         variant="article"
       />
-      <ArticlePageClient slug={id} initialArticle={article} />
+      <ArticlePageClient
+        slug={id}
+        initialArticle={article}
+        cashbackSettings={cashbackSettings}
+      />
     </>
   )
 }

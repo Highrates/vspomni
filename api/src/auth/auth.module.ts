@@ -10,10 +10,12 @@ import { RegistrationCleanupWorker } from './registration-cleanup.worker';
 import { YandexOauthService } from './yandex-oauth.service';
 import { resolveJwtSecret } from './jwt-secret';
 import { PrismaModule } from '../prisma/prisma.module';
+import { CashbackModule } from '../cashback/cashback.module';
 
 @Module({
   imports: [
     PrismaModule,
+    CashbackModule,
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],

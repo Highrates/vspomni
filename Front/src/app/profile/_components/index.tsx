@@ -6,20 +6,14 @@ import { useAuthStore } from '@/stores/useAuth'
 import { useUserStore } from '@/stores/useUser'
 import { useRouter } from 'next/navigation'
 import IconThreeDots from '@/assets/icons/three-dots'
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@/components/ui/profile-tabs'
-import Image from 'next/image'
-import Link from 'next/link'
+import { Tabs, TabsContent } from '@/components/ui/profile-tabs'
 import PhoneInput from '@/components/ui/PhoneInput'
 import { isValidRuPhone } from '@/lib/ruPhone'
 import OrdersTabs from './orders-tabs'
 import { fetchUserOrders } from '@/lib/order/api'
 import { transformOrderListItem } from '@/lib/order/transform'
 import type { OrderListItem, OrdersPagination } from '@/lib/order/types'
+import { ProfileFrame } from '@/components/profile/ProfileFrame'
 
 // --- Imports from OrderDelivery logic ---
 import { getMeInfo, updateBuyerProfile } from '@/api/authApi'
@@ -363,12 +357,8 @@ export default function ProfileIndex() {
   }
 
   return (
-    <div className="relative min-h-screen -mt-40 sm:-mt-74 md:-mt-90 text-black overflow-x-hidden">
-      {/* Header Section - White text for overlay header */}
-      <section className="relative z-20 container mx-auto px-4 sm:px-6 md:px-8 pt-24 sm:pt-28 md:pt-40 pb-6 sm:pb-8 md:pb-12">
-        {/* Empty header space for background image */}
-      </section>
-
+    <>
+    <ProfileFrame active={activeTab}>
       <Tabs
         value={activeTab}
         onValueChange={(value) => {
@@ -379,46 +369,6 @@ export default function ProfileIndex() {
           }
         }}
       >
-        {/* Main Content Container */}
-        <section className="relative z-10 mt-2 sm:mt-10 container mx-auto px-2 sm:px-6 md:px-8 py-4 sm:py-6 md:py-12 flex flex-col lg:flex-row gap-4 sm:gap-8 lg:gap-24">
-          {/* Sidebar / Navigation */}
-          <aside className="border border-black rounded-t-2xl sm:rounded-2xl py-4 sm:py-6 md:py-8 w-full lg:w-[369px] px-3 sm:px-4 md:px-6 h-fit backdrop-blur-sm lg:sticky lg:top-24 bg-white/90 lg:bg-transparent -mt-4 sm:mt-0">
-            <TabsList className="mt-1 md:mt-8 flex flex-col items-start gap-3 sm:gap-4 bg-transparent rounded-none px-0 max-md:h-auto">
-              <TabsTrigger
-                value="global-info"
-                className="px-0 w-full justify-start cursor-pointer text-textgrey data-[state=active]:text-black rounded-none outline-none text-base sm:text-lg md:text-xl font-semibold shadow-none ring-0 bg-transparent border-0 data-[state=active]:bg-transparent data-[state=active]:border-0 data-[state=active]:shadow-none hover:text-black transition-colors"
-              >
-                Общая информация
-              </TabsTrigger>
-              <TabsTrigger
-                value="my-orders"
-                className="px-0 w-full justify-start cursor-pointer text-textgrey data-[state=active]:text-black rounded-none outline-none text-base sm:text-lg md:text-xl font-semibold shadow-none ring-0 bg-transparent border-0 data-[state=active]:bg-transparent data-[state=active]:border-0 data-[state=active]:shadow-none hover:text-black transition-colors"
-              >
-                Заказы
-              </TabsTrigger>
-              <TabsTrigger
-                value="logout"
-                className="px-0 w-full justify-start cursor-pointer text-textgrey data-[state=active]:text-black rounded-none outline-none text-base sm:text-lg md:text-xl font-semibold shadow-none ring-0 bg-transparent border-0 data-[state=active]:bg-transparent data-[state=active]:border-0 data-[state=active]:shadow-none hover:text-black transition-colors"
-              >
-                Выйти
-              </TabsTrigger>
-            </TabsList>
-            <div className="mt-8 md:mt-[55px] h-px bg-textgrey mb-6" />
-            <div>
-              <p className="text-sm text-textgrey mb-1">Нужна помощь?</p>
-              <Link
-                href="https://t.me/vspomni_corp"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-md font-medium cursor-pointer hover:underline inline-block"
-              >
-                Свяжитесь с нами
-              </Link>
-            </div>
-          </aside>
-
-          {/* Content Area */}
-          <div className="flex-1 min-w-0">
             <TabsContent value="global-info" className="mt-0">
               <main>
                 {/* Greeting moved here */}
@@ -589,9 +539,8 @@ export default function ProfileIndex() {
                 </button>
               </div>
             </TabsContent>
-          </div>
-        </section>
       </Tabs>
+    </ProfileFrame>
 
       {/* Address Modal with Props */}
       <AddressModal
@@ -607,7 +556,7 @@ export default function ProfileIndex() {
         visible={passwordModalVisible}
         onClose={() => setPasswordModalVisible(false)}
       />
-    </div>
+    </>
   )
 }
 

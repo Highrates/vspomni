@@ -59,6 +59,8 @@ export type AdminRetailUserDetail = AdminRetailUser & {
   marketingConsent: boolean;
   marketingConsentAt: string | null;
   privacyConsentAt: string | null;
+  cashbackBalance?: number;
+  cashbackHeld?: number;
   updatedAt: string;
   addresses: AdminRetailUserAddress[];
   orders: AdminRetailUserOrder[];

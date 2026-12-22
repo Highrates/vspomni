@@ -12,11 +12,12 @@ import {
   adminBackendPath,
 } from '@/lib/adminBackendFetch';
 import { revalidateCmsStorefront } from '@/lib/revalidateCmsStorefront';
+import { cmsStorefrontPaths } from '@/lib/cmsStorefrontPaths';
 import catalogStyles from '@/app/(admin)/admin/catalog/catalogAdmin.module.css';
 import blogStyles from '@/app/(admin)/admin/blog/blogAdmin.module.css';
 import pn from '@/app/(admin)/admin/catalog/products/productNew.module.css';
 
-const LEGAL_SLUGS = ['privacy', 'terms', 'delivery'] as const;
+const LEGAL_SLUGS = ['privacy', 'terms', 'delivery', 'cashback'] as const;
 const CMS_PAGE_SLUGS = [...LEGAL_SLUGS, 'about'] as const;
 
 type CmsPageApi = {
@@ -26,6 +27,19 @@ type CmsPageApi = {
   bodyHtml: string;
   isPublished: boolean;
 };
+
+type CashbackSettingsApi = {
+  enabled: boolean;
+  earnPercent: number;
+  maxSpendPercent: number;
+  expireDays: number;
+  minCardAmountRub: number;
+};
+
+function expireLabel(days: number): string {
+  if (days <= 0) return 'без срока';
+  return `${days} дн.`;
+}
 
 function isCmsPageSlug(slug: string): slug is (typeof CMS_PAGE_SLUGS)[number] {
   return (CMS_PAGE_SLUGS as readonly string[]).includes(slug);
@@ -66,13 +80,19 @@ function mediaUrlsFromHtml(html: string): string[] {
   return out;
 }
 
-type Props = { slug: string };
+type Props = {
+  slug: string;
+  backHref?: string;
+  backLabel?: string;
+};
 
-export function CmsPageEditorClient({ slug }: Props) {
+export function CmsPageEditorClient({ slug, backHref, backLabel }: Props) {
   const { showToast } = useToast();
   const sessionUploadsRef = useRef<Set<string>>(new Set());
   const savedMediaRef = useRef<Set<string>>(new Set());
-  const back = backHrefForSlug(slug);
+  const back = backHref
+    ? { href: backHref, label: backLabel ?? '← Назад' }
+    : backHrefForSlug(slug);
 
   const [loading, setLoading] = useState(true);
   const [loadedOk, setLoadedOk] = useState(false);
@@ -83,6 +103,12 @@ export function CmsPageEditorClient({ slug }: Props) {
   const [title, setTitle] = useState('');
   const [bodyHtml, setBodyHtml] = useState('<p></p>');
   const [isPublished, setIsPublished] = useState(true);
+  const [cashbackSettings, setCashbackSettings] = useState<CashbackSettingsApi | null>(
+    null,
+  );
+  const [cashbackSettingsError, setCashbackSettingsError] = useState<string | null>(
+    null,
+  );
 
   const markDirty = useCallback(() => setDirty(true), []);
 
@@ -104,7 +130,7 @@ export function CmsPageEditorClient({ slug }: Props) {
       setLoading(false);
       setLoadedOk(false);
       setLoadError(
-        'Недопустимая страница. Доступны: privacy, terms, delivery, about.',
+        'Недопустимая страница. Доступны: privacy, terms, delivery, cashback, about.',
       );
       return;
     }
@@ -122,6 +148,22 @@ export function CmsPageEditorClient({ slug }: Props) {
       sessionUploadsRef.current.clear();
       setDirty(false);
       setLoadedOk(true);
+      if (slug === 'cashback') {
+        try {
+          const settings = await adminBackendJson<CashbackSettingsApi>(
+            'cashback/admin/settings',
+          );
+          setCashbackSettings(settings);
+          setCashbackSettingsError(null);
+        } catch (settingsError) {
+          setCashbackSettings(null);
+          setCashbackSettingsError(
+            settingsError instanceof AdminBackendRequestError
+              ? settingsError.message
+              : 'Не удалось загрузить текущие условия',
+          );
+        }
+      }
     } catch (e) {
       setLoadedOk(false);
       setLoadError(e instanceof AdminBackendRequestError ? e.message : 'Ошибка загрузки');
@@ -217,7 +259,7 @@ export function CmsPageEditorClient({ slug }: Props) {
   }
 
   const titleText = title.trim() || slug;
-  const storefrontHref = isPublished ? `/${slug}` : null;
+  const storefrontHref = isPublished ? cmsStorefrontPaths(slug)[0] : null;
   const canSave = dirty && !saving;
 
   return (
@@ -280,7 +322,7 @@ export function CmsPageEditorClient({ slug }: Props) {
         disabled={saving}
       />
       <p className={catalogStyles.lead}>
-        URL: <code>/{slug}</code>
+        URL: <code>{cmsStorefrontPaths(slug)[0]}</code>
         {isLegalSlug(slug) ? null : (
           <>
             {' '}
@@ -288,6 +330,33 @@ export function CmsPageEditorClient({ slug }: Props) {
           </>
         )}
       </p>
+      {slug === 'cashback' ? (
+        <div className={catalogStyles.lead}>
+          <p>Текущие условия программы — текст правил должен совпадать с этими цифрами.</p>
+          {cashbackSettings ? (
+            cashbackSettings.enabled ? (
+              <ul>
+                <li>
+                  Начисление: {cashbackSettings.earnPercent}% от суммы товаров после скидок,
+                  без доставки
+                </li>
+                <li>Списание: не больше {cashbackSettings.maxSpendPercent}% суммы заказа</li>
+                <li>Картой остаётся не меньше {cashbackSettings.minCardAmountRub} ₽</li>
+                <li>Срок действия баллов: {expireLabel(cashbackSettings.expireDays)}</li>
+              </ul>
+            ) : (
+              <p>
+                Программа сейчас выключена. Уже начисленные баллы сохраняются, списание
+                закрыто.
+              </p>
+            )
+          ) : cashbackSettingsError && backHref ? (
+            <p>{cashbackSettingsError}</p>
+          ) : cashbackSettingsError ? null : (
+            <p>Текущие условия пока не загружены.</p>
+          )}
+        </div>
+      ) : null}
       <label className={blogStyles.publishedRow}>
         <AdminCheckbox
           checked={isPublished}

@@ -195,6 +195,14 @@ export class CreateOrderDto {
   @MaxLength(64)
   giftCertificateCode?: string | null;
 
+  /** Сколько баллов кэшбэка списать (только авторизованный покупатель). */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  @Max(10_000_000)
+  cashbackSpend?: number | null;
+
   /** UUID/cuid от клиента — повтор create с тем же ключом возвращает тот же заказ. */
   @IsString()
   @MinLength(8)

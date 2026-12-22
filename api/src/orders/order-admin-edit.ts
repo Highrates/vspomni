@@ -57,12 +57,14 @@ export function recalcOrderTotal(opts: {
   discountTotal: number;
   giftCertificateAmount: number;
   shippingCost: number;
+  cashbackSpent?: number;
 }): number {
   return Math.max(
     0,
     Math.round(opts.subtotal) -
       Math.max(0, Math.round(opts.discountTotal)) -
-      Math.max(0, Math.round(opts.giftCertificateAmount)) +
+      Math.max(0, Math.round(opts.giftCertificateAmount)) -
+      Math.max(0, Math.round(opts.cashbackSpent ?? 0)) +
       Math.max(0, Math.round(opts.shippingCost)),
   );
 }

@@ -4,11 +4,12 @@ export default function BackButton() {
   return (
     <button
       type="button"
-      className="display flex items-center gap-2 mb-8 mt-8 cursor-pointer text-gray-600 hover:text-black transition-colors"
-      onClick={()=>window.history.back()}
+      className="inline-flex min-h-11 items-center gap-2 text-black/55 transition-colors hover:text-black"
+      onClick={() => window.history.back()}
     >
-      <img src="/arrow-left-logo.svg" alt="arrow-left" className="w-5 h-5" />
-      <span className="font-medium text-[16px]">вернуться назад</span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/arrow-left-logo.svg" alt="" className="h-5 w-5" />
+      <span className="text-[15px] font-medium sm:text-base">Назад</span>
     </button>
   )
 }

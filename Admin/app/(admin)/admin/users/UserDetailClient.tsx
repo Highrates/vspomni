@@ -19,6 +19,7 @@ import type {
 import type { AdminUserGroup, AdminUserGroupListResponse } from '@/lib/adminUserGroupTypes';
 import { orderStatusLabel } from '@/lib/orderStatusLabels';
 import styles from '@/app/(admin)/admin/catalog/catalogAdmin.module.css';
+import { UserCashbackPanel } from './UserCashbackPanel';
 
 const ORDERS_LIMIT = 50;
 
@@ -89,7 +90,13 @@ function quizHasData(quiz: AdminRetailUserQuiz | undefined): boolean {
   return Boolean(quiz.saved) || quiz.stats.eventsCount > 0;
 }
 
-export function UserDetailClient({ userId }: { userId: string }) {
+export function UserDetailClient({
+  userId,
+  canCashbackFinance = false,
+}: {
+  userId: string;
+  canCashbackFinance?: boolean;
+}) {
   const router = useRouter();
   const [tab, setTab] = useState<'info' | 'orders' | 'quiz'>('info');
   const [ordersPage, setOrdersPage] = useState(1);
@@ -306,6 +313,8 @@ export function UserDetailClient({ userId }: { userId: string }) {
               <dd>{user.orderCount}</dd>
             </div>
           </dl>
+
+          <UserCashbackPanel userId={user.id} canAdjust={canCashbackFinance} />
 
           <h2 className={styles.sectionTitle}>Доставка</h2>
           {user.addresses.length === 0 ? (

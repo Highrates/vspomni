@@ -244,6 +244,7 @@ export class YandexOauthService {
         where: { id: byYandex.id },
         data: {
           email: input.email,
+          emailVerifiedAt: byYandex.emailVerifiedAt ?? now,
           displayName: input.displayName || byYandex.displayName,
           phone: input.phone || byYandex.phone,
         },
@@ -273,6 +274,7 @@ export class YandexOauthService {
         where: { id: byEmail.id },
         data: {
           yandexId: input.yandexId,
+          emailVerifiedAt: byEmail.emailVerifiedAt ?? now,
           displayName: input.displayName || byEmail.displayName,
           phone: input.phone || byEmail.phone,
           privacyConsentAt: byEmail.privacyConsentAt ?? now,
@@ -297,6 +299,7 @@ export class YandexOauthService {
         displayName: input.displayName,
         phone: input.phone,
         passwordHash: null,
+        emailVerifiedAt: now,
         privacyConsentAt: now,
         privacyConsentVersion: PRIVACY_CONSENT_VERSION,
         marketingConsent: false,
