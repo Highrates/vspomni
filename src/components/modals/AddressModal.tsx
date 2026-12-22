@@ -692,7 +692,7 @@ export default function AddressModal({
                 type="text"
                 value={formData.firstName}
                 onChange={(e) => handleInputChange('firstName', e.target.value)}
-                className={`h-12 px-4 rounded-xl border text-base outline-none transition ${errors.firstName
+                className={`checkout-input h-12 px-4 rounded-xl border text-base outline-none transition ${errors.firstName
                   ? 'border-red-500'
                   : 'border-black/10 focus:border-black/30'
                   }`}
@@ -710,7 +710,7 @@ export default function AddressModal({
                 type="text"
                 value={formData.lastName}
                 onChange={(e) => handleInputChange('lastName', e.target.value)}
-                className={`h-12 px-4 rounded-xl border text-base outline-none transition ${errors.lastName
+                className={`checkout-input h-12 px-4 rounded-xl border text-base outline-none transition ${errors.lastName
                   ? 'border-red-500'
                   : 'border-black/10 focus:border-black/30'
                   }`}
@@ -729,6 +729,11 @@ export default function AddressModal({
             error={errors.phone}
             placeholder="+7 (900) 000-00-00"
             showFormatHint={false}
+            inputClassName={`checkout-input h-12 w-full rounded-xl border px-4 text-base outline-none transition ${
+              errors.phone
+                ? 'border-red-500'
+                : 'border-black/10 focus:border-black/30'
+            }`}
           />
 
           {/* Доставка: выбор ПВЗ / курьер */}
@@ -918,7 +923,7 @@ export default function AddressModal({
               type="text"
               value={formData.city}
               onChange={(e) => handleInputChange('city', e.target.value)}
-              className={`h-11 sm:h-12 px-4 rounded-xl border text-base outline-none transition ${errors.city
+              className={`checkout-input h-11 sm:h-12 px-4 rounded-xl border text-base outline-none transition ${errors.city
                 ? 'border-red-500'
                 : 'border-black/10 focus:border-black/30'
                 }`}
@@ -936,7 +941,7 @@ export default function AddressModal({
               onChange={(e) =>
                 handleInputChange('streetAddress1', e.target.value)
               }
-              className={`h-12 px-4 rounded-xl border text-base outline-none transition ${errors.streetAddress1
+              className={`checkout-input h-12 px-4 rounded-xl border text-base outline-none transition ${errors.streetAddress1
                 ? 'border-red-500'
                 : 'border-black/10 focus:border-black/30'
                 }`}
@@ -959,7 +964,7 @@ export default function AddressModal({
                 handleInputChange('streetAddress2', e.target.value)
               }
               placeholder="Например: Квартира 5, подъезд 2"
-              className="h-12 px-4 rounded-xl border border-black/10 text-base outline-none transition focus:border-black/30"
+              className="checkout-input h-12 px-4 rounded-xl border border-black/10 text-base outline-none transition focus:border-black/30"
             />
           </div>
 
@@ -980,7 +985,7 @@ export default function AddressModal({
                       ? '12345'
                       : 'Почтовый индекс'
               }
-              className={`h-12 px-4 rounded-xl border text-base outline-none transition ${errors.postalCode
+              className={`checkout-input h-12 px-4 rounded-xl border text-base outline-none transition ${errors.postalCode
                 ? 'border-red-500'
                 : 'border-black/10 focus:border-black/30'
                 }`}

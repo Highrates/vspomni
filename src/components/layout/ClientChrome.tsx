@@ -23,7 +23,7 @@ export default function ClientChrome({
   const fullBleedRoutes = ['/korporativnye-podarki']
   const fullBleed = fullBleedRoutes.includes(pathname)
 
-  const overlayRoutes = ['/profile', '/catalog']
+  const overlayRoutes = ['/profile', '/profile/cashback', '/catalog']
   const headerVariant = overlayRoutes.includes(pathname) ? 'overlay' : 'default'
 
   return (

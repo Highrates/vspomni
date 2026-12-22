@@ -27,60 +27,67 @@ const OrderForm = () => {
     setUser({ ...user, [e.target.name]: e.target.value })
   }
 
+  const fieldClass =
+    'checkout-input h-12 w-full min-w-0 rounded-xl border border-black/10 bg-[#FAFAFA] px-4 text-base font-medium outline-none transition focus:border-black/30'
+
   return (
     <section className="select-none min-w-0">
-      <div className="mb-6 sm:mb-10 min-w-0">
-        <div className="flex flex-col sm:flex-row gap-4 mb-4 min-w-0">
+      <h2 className="mb-3 text-lg font-semibold leading-tight sm:mb-4 sm:text-2xl md:text-[28px]">
+        Контакты
+      </h2>
+      <div className="min-w-0">
+        <div className="mb-3 flex min-w-0 flex-col gap-3 sm:mb-4 sm:flex-row sm:gap-4">
           <div className="w-full min-w-0 sm:w-1/2">
-            <label className="text-sm font-medium text-black/40 block mb-1">
+            <label className="mb-1.5 block text-[13px] font-medium text-black/40 sm:text-sm">
               Имя
             </label>
             <input
               type="text"
               name="name"
               autoComplete="given-name"
-              className="font-medium border-[0.5px] border-black/8 bg-[#FAFAFA] rounded-sm p-2 sm:p-2.5 w-full min-w-0 text-sm sm:text-base"
+              className={fieldClass}
               value={user.name}
               onChange={handleChange}
             />
           </div>
 
           <div className="w-full min-w-0 sm:w-1/2">
-            <label className="text-sm font-medium text-black/40 block mb-1">
+            <label className="mb-1.5 block text-[13px] font-medium text-black/40 sm:text-sm">
               Фамилия
             </label>
             <input
               type="text"
               name="familyName"
               autoComplete="family-name"
-              className="font-medium border-[0.5px] border-black/8 bg-[#FAFAFA] rounded-sm p-2 sm:p-2.5 w-full min-w-0 text-sm sm:text-base"
+              className={fieldClass}
               value={user.familyName}
               onChange={handleChange}
             />
           </div>
         </div>
 
-        <div className="mb-4 min-w-0">
-          <label className="text-sm font-medium text-black/40 block mb-1">
+        <div className="mb-2 min-w-0 sm:mb-3">
+          <label className="mb-1.5 block text-[13px] font-medium text-black/40 sm:text-sm">
             Email
           </label>
           <input
             type="email"
             name="email"
             autoComplete="email"
+            inputMode="email"
             readOnly={!isGuest}
             required={isGuest}
-            className={`font-medium border-[0.5px] border-black/8 rounded-sm p-2 sm:p-2.5 w-full min-w-0 text-sm sm:text-base ${
+            className={`${fieldClass} ${
               isGuest
                 ? 'bg-[#FAFAFA] text-black'
-                : 'bg-[#F0F0F0] text-black/60 cursor-not-allowed'
+                : 'cursor-not-allowed bg-[#F0F0F0] text-black/60'
             }`}
             value={isGuest ? user.email : accountEmail || user.email}
             onChange={handleChange}
             placeholder={isGuest ? 'example@mail.com' : undefined}
           />
         </div>
-        <p className="text-xs text-black/35">
+        <p className="text-[12px] leading-snug text-black/35 sm:text-xs">
           {isGuest ? (
             <>
               Укажите email для чека и статуса заказа. Можно{' '}

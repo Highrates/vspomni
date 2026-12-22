@@ -64,6 +64,7 @@ export type CreateOrderInput = {
   guestId?: string;
   promoCode?: string | null;
   giftCertificateCode?: string | null;
+  cashbackSpend?: number | null;
   idempotencyKey: string;
   shippingAddress: ShippingAddressInput;
   /** Не нужен для digital gift-denom-only. */

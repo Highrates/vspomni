@@ -74,6 +74,11 @@ export type OrderApi = {
   total: { gross: MoneyAmount }
   voucherCode?: string | null
   promoDiscount?: { gross: MoneyAmount }
+  cashbackSpend?: number
+  cashbackEarned?: number
+  cashbackEarnPercent?: number | null
+  giftPurchaseDenominationId?: string | null
+  refundedAmount?: number
   lines: OrderLineApi[]
   fulfillments?: OrderFulfillmentApi[]
   trackingNumbers?: string[]
@@ -113,6 +118,13 @@ export type OrderListItem = {
   deliverySummary: string | null
   shippingAmount: number
   totalAmount: number
+  subtotalAmount: number
+  promoDiscountAmount: number
+  cashbackSpend: number
+  cashbackEarned: number
+  cashbackEarnPercent: number | null
+  giftPurchase: boolean
+  refundedAmount: number
   trackingNumber: string | null
   trackingNumbers: string[]
   items: OrderItem[]
@@ -120,9 +132,7 @@ export type OrderListItem = {
 
 export type OrderDetail = OrderListItem & {
   created: string
-  subtotalAmount: number
   voucherCode: string | null
-  promoDiscountAmount: number
   shippingAddress: OrderAddressApi | null
   billingAddress: OrderAddressApi | null
   shippingMethodName: string | null

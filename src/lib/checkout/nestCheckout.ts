@@ -152,6 +152,7 @@ export function checkoutSignature(input: {
   shippingAddress: ShippingAddressInput
   shippingMethod: string
   promoCode?: string | null
+  cashbackSpend?: number | null
   email: string
   phone: string
   customerName: string
@@ -165,6 +166,7 @@ export function checkoutSignature(input: {
     input.shippingMethod,
     JSON.stringify(input.shippingAddress),
     (input.promoCode || '').trim().toUpperCase(),
+    String(input.cashbackSpend ?? 0),
     input.email,
     input.phone,
     input.customerName,
@@ -198,6 +200,7 @@ export type PrepareNestPaymentInput = {
   address: AddressInfo
   contact: CheckoutContactInput
   promoCode?: string | null
+  cashbackSpend?: number | null
   /** Стоимость доставки, показанная пользователю (клиентская оценка перевозчика). */
   shippingEstimate: number
   shippingFree: boolean
@@ -295,6 +298,7 @@ export async function prepareNestPayment(
     shippingAddress,
     shippingMethod,
     promoCode: input.promoCode,
+    cashbackSpend: input.cashbackSpend,
     email: input.email,
     phone: input.phone,
     customerName: input.customerName,
@@ -327,6 +331,7 @@ export async function prepareNestPayment(
         customerNote: input.customerNote ?? undefined,
         guestId: getOrCreateGuestId(),
         promoCode: input.promoCode || null,
+        cashbackSpend: input.cashbackSpend || null,
         idempotencyKey,
         shippingAddress,
         shippingMethod,

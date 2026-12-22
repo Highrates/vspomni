@@ -112,6 +112,14 @@
   }
 }
 
+/* Поля оформления: текст не должен прилипать к левому краю. */
+input.checkout-input,
+textarea.checkout-input {
+  padding-left: 16px !important;
+  padding-right: 16px !important;
+  box-sizing: border-box;
+}
+
 /* === КАСТОМНАЯ THEME === */
 @theme {
   /*--color-light: #ffffff;*/

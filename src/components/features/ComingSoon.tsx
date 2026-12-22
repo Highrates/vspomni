@@ -48,7 +48,7 @@ export default function ComingSoon({ initialCategories = [] }: Props) {
 
   if (loading) {
     return (
-      <section className="mt-4 sm:mt-6 md:mt-8 lg:mt-10 mb-4 sm:mb-6 md:mb-8 lg:mb-10 px-2">
+      <section className="mt-4 sm:mt-6 md:mt-8 lg:mt-10 mb-4 sm:mb-6 md:mb-8 lg:mb-10 px-0">
         <div className="mx-auto">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {[1, 2].map((i) => (
@@ -68,7 +68,7 @@ export default function ComingSoon({ initialCategories = [] }: Props) {
   }
 
   return (
-    <section className="mt-4 sm:mt-6 md:mt-8 lg:mt-10 mb-4 sm:mb-6 md:mb-8 lg:mb-10 px-2">
+    <section className="mt-4 sm:mt-6 md:mt-8 lg:mt-10 mb-4 sm:mb-6 md:mb-8 lg:mb-10 px-0">
       <div className="mx-auto">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {categories.map((category, i) => (

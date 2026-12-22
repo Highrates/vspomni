@@ -159,6 +159,31 @@
     pointer-events: none;
 }
 
+@media (max-width: 639px) {
+    .hero-swiper .swiper-pagination {
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 10px !important;
+        width: 100% !important;
+        transform: none !important;
+        display: flex !important;
+        justify-content: center !important;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .hero-swiper .swiper-pagination-bullet {
+        margin: 0 !important;
+        width: 6px !important;
+        height: 6px !important;
+    }
+
+    .hero-swiper .swiper-pagination-bullet-active {
+        width: 16px !important;
+        border-radius: 999px !important;
+    }
+}
+
 .choice-swiper .swiper-button-next,
 .choice-swiper .swiper-button-prev {
     color: #000;

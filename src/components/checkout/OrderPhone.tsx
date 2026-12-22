@@ -24,11 +24,13 @@ const OrderPhone = () => {
   
   return (
     <>
-      <div className="mb-10">
+      <div className="min-w-0">
         <PhoneInput
           onChange={(value) => handlePhoneChange(value)}
           value={phone}
           placeholder="+7 (900) 000-00-00"
+          labelClassName="mb-1.5 block text-[13px] font-medium text-black/40 sm:text-sm"
+          inputClassName="checkout-input h-12 w-full min-w-0 rounded-xl border border-black/10 bg-[#FAFAFA] px-4 text-base font-medium outline-none transition focus:border-black/30"
         />
       </div>
     </>

@@ -18,6 +18,7 @@ import {
   clearPendingCheckoutOrder,
   prepareNestPayment,
 } from '@/lib/checkout/nestCheckout'
+import { useCashbackCheckout } from '@/stores/useCashback'
 import { fetchPaymentStatus } from '@/lib/checkout/postPayment'
 import {
   describeCartSyncChanges,
@@ -147,6 +148,7 @@ export default function PaymentBlock() {
         address: resolvedDelivery,
         contact,
         promoCode: currentPromo,
+        cashbackSpend: currentPromo ? 0 : useCashbackCheckout.getState().spend,
         shippingEstimate: currentShippingPrice,
         shippingFree: currentShippingIsFree,
         carrier: currentShippingCarrier,
@@ -168,7 +170,10 @@ export default function PaymentBlock() {
         throw new Error('Nest не вернул confirmationToken для виджета оплаты')
       }
 
-      const cartTotal = useCartStore.getState().totalPrice
+      const cartTotal = Math.max(
+        0,
+        useCartStore.getState().totalPrice - useCashbackCheckout.getState().spend,
+      )
       if (Math.abs((order.total || 0) - cartTotal) >= 1) {
         toast.info(`Итог пересчитан магазином: ${formatCurrency(order.total)} ₽`)
       }
@@ -246,7 +251,7 @@ export default function PaymentBlock() {
 
   return (
     <section className="select-none">
-      <h2 className="text-2xl sm:text-3xl md:text-[32px] leading-tight font-semibold mb-4 sm:mb-5 md:mb-6">Оплата</h2>
+      <h2 className="mb-0 text-lg font-semibold leading-tight sm:mb-5 sm:text-2xl md:mb-6 md:text-[28px]">Оплата</h2>
 
       {/* Виджет ЮKassa - показывается когда доступен confirmation_token */}
       {showYooKassaWidget && confirmationToken && (
@@ -274,15 +279,15 @@ export default function PaymentBlock() {
 
       {/* После закрытия виджета повторный «Оплатить» переиспользует тот же заказ (pending по signature) */}
       {!showYooKassaWidget && !paymentCompleted && (
-      <>
+      <div className="sticky bottom-0 z-20 -mx-3 mt-3 bg-white/95 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur sm:static sm:mx-0 sm:mt-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
       {shippingError ? (
-        <p className="mb-3 text-sm text-red-600">{shippingError}</p>
+        <p className="mb-2 text-sm text-red-600 sm:mb-3">{shippingError}</p>
       ) : shippingLoading ? (
-        <p className="mb-3 text-sm text-black/50">Расчёт доставки…</p>
+        <p className="mb-2 text-sm text-black/50 sm:mb-3">Расчёт доставки…</p>
       ) : null}
       <button
         type="button"
-        className="w-full h-12 sm:h-13 md:h-14 rounded-full bg-black text-white text-base sm:text-[17px] md:text-[18px] font-semibold hover:bg-[#3A7FE2] transition disabled:bg-gray-400"
+        className="h-12 w-full rounded-full bg-black text-base font-semibold text-white transition hover:bg-[#3A7FE2] disabled:bg-gray-400 sm:h-13 md:h-14 sm:text-[17px] md:text-[18px]"
         disabled={
           isCreatingPayment ||
           shippingLoading ||
@@ -302,7 +307,7 @@ export default function PaymentBlock() {
       >
         {isCreatingPayment ? 'Создание платежа...' : 'Оплатить'}
       </button>
-      </>
+      </div>
       )}
     </section>
   )

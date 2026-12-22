@@ -121,6 +121,9 @@ export default function Footer() {
           <Link href="/korporativnye-podarki" className={footerNavLinkClass}>
             Корпоративные подарки
           </Link>
+          <Link href="/vspomnixzaziki" className={footerNavLinkClass}>
+            ZAZIKI × Вспомни
+          </Link>
           <Link
             href="https://t.me/vspomni_corp"
             target="_blank"
@@ -154,6 +157,10 @@ export default function Footer() {
             <span className="text-textgrey select-none">·</span>
             <Link href="/article/privacy-policy" className="text-textgrey hover:text-black">
               Политика конфиденциальности
+            </Link>
+            <span className="text-textgrey select-none">·</span>
+            <Link href="/article/cashback" className="text-textgrey hover:text-black">
+              Правила кэшбэка
             </Link>
             <span className="text-textgrey select-none">·</span>
             <Link href="/sitemap.xml" className="text-textgrey hover:text-black">

@@ -7,6 +7,7 @@ export type CmsPage = {
   bodyHtml: string;
   isPublished?: boolean;
   publishedAt?: string | null;
+  updatedAt?: string | null;
 };
 
 export async function getCmsPage(slug: string): Promise<CmsPage | null> {

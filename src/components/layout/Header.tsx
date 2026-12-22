@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Search, User, ShoppingBag, Send, Menu, X } from 'lucide-react'
+import { Search, User, ShoppingBag, Send, Menu, X, ChevronRight } from 'lucide-react'
 import ModalCart from '../modals/CartModal'
 import SearchResults from '../search/SearchResults'
 import { useCartStore } from '@/stores/useCart'
@@ -14,6 +14,7 @@ import { searchProducts } from '@/graphql/queries/search.service'
 import { ProductNode } from '@/graphql/types/product.types'
 import Image from 'next/image'
 import { SITE_PRIMARY_NAV } from '@/lib/seo/siteNav'
+import { CashbackHeaderBadge } from '@/components/cashback/CashbackHeaderBadge'
 
 interface HeaderProps {
   variant: 'default' | 'overlay'
@@ -46,6 +47,19 @@ export default function Header({ variant = 'default' }: HeaderProps) {
     window.addEventListener('scroll', handleScroll)
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
+
+  useEffect(() => {
+    setMenuOpen(false)
+  }, [pathname])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previous
+    }
+  }, [menuOpen])
 
   const cartModalOpenSignal = useCartUiStore((s) => s.openSignal)
   useEffect(() => {
@@ -118,6 +132,9 @@ export default function Header({ variant = 'default' }: HeaderProps) {
 
   const iconColor = isOverlay && !scrolled ? '#FFFFFF' : '#000000'
   const cartIconColor = cartHasItems ? '#E52F20' : iconColor
+  const cartCountLabel = cartQuantity > 99 ? '99+' : String(cartQuantity)
+  const cartAriaLabel =
+    cartQuantity > 0 ? `Корзина, ${cartQuantity}` : 'Корзина'
 
   return (
     <>
@@ -161,7 +178,7 @@ export default function Header({ variant = 'default' }: HeaderProps) {
 
           {/* Desktop Menu — без жёсткого max-w: после «Все ароматы» 52rem обрезало «Каталог» */}
           <div
-            className={`hidden md:flex shrink-0 items-center justify-center rounded-full border px-5 lg:px-7 xl:px-9 ${getMenuBackground()}`}
+            className={`hidden md:flex shrink-0 items-center justify-center rounded-full border px-5 ${getMenuBackground()}`}
             style={{ height: '46px', width: 'auto' }}
           >
             <nav
@@ -189,7 +206,7 @@ export default function Header({ variant = 'default' }: HeaderProps) {
             </nav>
 
             <div
-              className={`flex items-center gap-3 border-l pl-6 lg:gap-5 ml-4 lg:space-x-5 ${isOverlay && !scrolled ? 'border-white/50' : 'border-black/50'}`}
+              className={`ml-4 flex items-center gap-3 border-l pl-6 lg:gap-5 ${isOverlay && !scrolled ? 'border-white/50' : 'border-black/50'}`}
             >
               <button
                 aria-label="Поиск"
@@ -199,15 +216,25 @@ export default function Header({ variant = 'default' }: HeaderProps) {
                 <Search size={22} strokeWidth={1.8} color={iconColor} />
               </button>
 
+              <CashbackHeaderBadge overlay={isOverlay && !scrolled} />
+
               <button
-                aria-label="Корзина"
+                aria-label={cartAriaLabel}
                 className="relative hover:opacity-70 transition-opacity cursor-pointer"
                 onClick={() => setShowCart(!showCart)}
               >
                 <ShoppingBag size={22} strokeWidth={1.8} color={cartIconColor} />
-                <span className={`absolute -top-1 -right-4 text-[12px] font-semibold ${isOverlay && !scrolled ? 'text-white' : 'text-black'}`}>
-                  ({cartQuantity})
-                </span>
+                {cartQuantity > 0 ? (
+                  <span
+                    className={`absolute -top-2 -right-2.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-none tabular-nums shadow-[0_1px_2px_rgba(0,0,0,0.18)] ${
+                      isOverlay && !scrolled
+                        ? 'bg-white text-[#E52F20] ring-1 ring-white/70'
+                        : 'bg-[#E52F20] text-white ring-2 ring-white'
+                    }`}
+                  >
+                    {cartCountLabel}
+                  </span>
+                ) : null}
               </button>
 
               <button
@@ -233,24 +260,25 @@ export default function Header({ variant = 'default' }: HeaderProps) {
             >
               <Search size={20} strokeWidth={1.8} color={iconColor} />
             </button>
+            <CashbackHeaderBadge overlay={isOverlay && !scrolled} />
             <button
               type="button"
-              aria-label="Корзина"
-              className="relative flex h-10 shrink-0 items-center justify-center gap-0.5 hover:opacity-70"
+              aria-label={cartAriaLabel}
+              className="relative flex h-10 w-10 shrink-0 items-center justify-center hover:opacity-70"
               onClick={() => setShowCart(!showCart)}
             >
               <ShoppingBag size={20} strokeWidth={1.8} color={cartIconColor} />
-              <span
-                className={`min-w-[1.25rem] text-left text-[12px] font-semibold tabular-nums leading-none ${
-                  cartHasItems
-                    ? 'text-[#E52F20]'
-                    : isOverlay && !scrolled
-                      ? 'text-white'
-                      : 'text-black'
-                }`}
-              >
-                ({cartQuantity})
-              </span>
+              {cartQuantity > 0 ? (
+                <span
+                  className={`absolute top-0.5 right-0.5 flex h-[16px] min-w-[16px] items-center justify-center rounded-full px-1 text-[10px] font-semibold leading-none tabular-nums ${
+                    isOverlay && !scrolled
+                      ? 'bg-white text-[#E52F20] ring-1 ring-white/70'
+                      : 'bg-[#E52F20] text-white ring-2 ring-white'
+                  }`}
+                >
+                  {cartCountLabel}
+                </span>
+              ) : null}
             </button>
             <button
               type="button"
@@ -323,56 +351,77 @@ export default function Header({ variant = 'default' }: HeaderProps) {
         {/* Mobile Menu Dropdown */}
         <AnimatePresence>
           {menuOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: -20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -10 }}
-              transition={{ duration: 0.25 }}
-              className={`absolute top-full left-0 w-full border-t shadow-md md:hidden mt-px ${
-                isOverlay && !scrolled
-                  ? 'bg-white/95 backdrop-blur-md border-white/20 text-black'
-                  : 'bg-white border-black/10'
-              }`}
-            >
-              <nav
-                className="flex flex-col px-2 sm:px-6 py-5 text-md font-medium gap-4"
-                aria-label="Мобильное меню"
+            <>
+              <motion.button
+                type="button"
+                aria-label="Закрыть меню"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="absolute left-0 top-full z-40 h-[100dvh] w-full bg-black/25 md:hidden"
+                onClick={() => setMenuOpen(false)}
+              />
+              <motion.div
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2 }}
+                className="absolute top-full left-0 z-50 w-full border-t border-black/5 bg-white shadow-[0_16px_40px_rgba(0,0,0,0.08)] md:hidden"
               >
-                {SITE_PRIMARY_NAV.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    {item.label}
-                  </Link>
-                ))}
-                <Link
-                  href="https://t.me/vspomni_corp"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => setMenuOpen(false)}
-                  className="flex items-center gap-1"
+                <nav
+                  className="flex max-h-[calc(100dvh-80px)] flex-col gap-1 overflow-y-auto px-3 py-3"
+                  aria-label="Мобильное меню"
                 >
-                  <Send size={16} strokeWidth={1.8} color="#229ED9" />
-                  Связаться
-                </Link>
+                  {SITE_PRIMARY_NAV.map((item) => {
+                    const active =
+                      item.href !== '/#vse-aromaty' &&
+                      (pathname === item.href || pathname.startsWith(`${item.href}/`))
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        onClick={() => setMenuOpen(false)}
+                        className={`flex h-12 items-center justify-between rounded-2xl px-4 text-[16px] font-medium transition-colors ${
+                          active
+                            ? 'bg-black text-white'
+                            : 'text-black hover:bg-black/[0.04] active:bg-black/[0.06]'
+                        }`}
+                      >
+                        {item.label}
+                        <ChevronRight
+                          size={18}
+                          strokeWidth={1.8}
+                          className={active ? 'text-white/70' : 'text-black/30'}
+                        />
+                      </Link>
+                    )
+                  })}
 
-                <div className={`flex items-center gap-6 pt-4 border-t mt-4 ${isOverlay && !scrolled ? 'border-white/20' : 'border-black/10'}`}>
-                  <button
-                    type="button"
-                    onClick={handleProfile}
-                    className="flex items-center gap-2 hover:opacity-70 transition-opacity"
-                    aria-label="Личный кабинет"
-                  >
-                    <User size={20} strokeWidth={1.8} color="#000000" />
-                    <span className="text-md font-medium text-black">
-                      Личный кабинет
-                    </span>
-                  </button>
-                </div>
-              </nav>
-            </motion.div>
+                  <div className="mt-2 grid grid-cols-2 gap-2 border-t border-black/5 pt-3">
+                    <Link
+                      href="https://t.me/vspomni_corp"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#F4F7FA] text-[15px] font-medium text-black"
+                    >
+                      <Send size={16} strokeWidth={1.8} color="#229ED9" />
+                      Связаться
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={handleProfile}
+                      className="flex h-12 items-center justify-center gap-2 rounded-2xl bg-[#F6F5F3] text-[15px] font-medium text-black"
+                      aria-label="Личный кабинет"
+                    >
+                      <User size={16} strokeWidth={1.8} />
+                      Кабинет
+                    </button>
+                  </div>
+                </nav>
+              </motion.div>
+            </>
           )}
         </AnimatePresence>
       </motion.header>
